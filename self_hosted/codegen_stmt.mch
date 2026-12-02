@@ -177,11 +177,7 @@ extend CodeGen {
         };
         this.try_loop_n = this.try_loop_n + 1;
         this.try_depth = this.try_depth + 1;
-        var ti: int = 0;
-        while (ti < node.body.length) {
-            this.genStmt(node.body[ti]);
-            ti = ti + 1;
-        };
+        this.genScopedBody(node.body);
         this.try_loop_n = this.try_loop_n - 1;
         this.try_depth = this.try_depth - 1;
         if (this.lastIsTerminator() == false) {
@@ -202,11 +198,7 @@ extend CodeGen {
             this.emit("  store i8* " + msg_reg + ", i8** " + bind_ptr);
             this.declareLocal(node.value, bind_ptr, "i8*", "str");
         };
-        var ri: int = 0;
-        while (ri < node.else_body.length) {
-            this.genStmt(node.else_body[ri]);
-            ri = ri + 1;
-        };
+        this.genScopedBody(node.else_body);
         this.cur_rescue_slot = prev_slot;
         if (this.lastIsTerminator() == false) {
             this.emit("  br label %" + after_lbl);
@@ -217,6 +209,7 @@ extend CodeGen {
     };
 
     function genStmt(node: ASTNode) -> null {
+        this.emitLineUpdate(node.line);
         match (node.kind) {
             case "VarDecl":
                 this.genVarDecl(node);
@@ -278,6 +271,54 @@ extend CodeGen {
     // --------------------------------------------------------
     // VarDecl
     // --------------------------------------------------------
+
+    function genScopedBody(stmts: ASTNode[]) -> null {
+        var sb_names:  str[] = [];
+        var sb_ptrs:   str[] = [];
+        var sb_types:  str[] = [];
+        var sb_mochas: str[] = [];
+        var sb_had:    int[] = [];
+        var sb_i: int = 0;
+        while (sb_i < stmts.length) {
+            var sb_s: ASTNode = stmts[sb_i];
+            if (sb_s.kind == "VarDecl") {
+                sb_names.push(sb_s.value);
+                if (this.hasLocal(sb_s.value)) {
+                    var sb_p: str = this.getLocalPtr(sb_s.value);        this.keep.push(sb_p);
+                    var sb_t: str = this.getLocalType(sb_s.value);       this.keep.push(sb_t);
+                    var sb_m: str = this.getLocalMochaType(sb_s.value);  this.keep.push(sb_m);
+                    sb_ptrs.push(sb_p);
+                    sb_types.push(sb_t);
+                    sb_mochas.push(sb_m);
+                    sb_had.push(1);
+                } else {
+                    sb_ptrs.push("");
+                    sb_types.push("");
+                    sb_mochas.push("");
+                    sb_had.push(0);
+                };
+            };
+            sb_i = sb_i + 1;
+        };
+
+        var sb_j: int = 0;
+        while (sb_j < stmts.length) {
+            this.genStmt(stmts[sb_j]);
+            sb_j = sb_j + 1;
+        };
+
+        var sb_k: int = 0;
+        while (sb_k < sb_names.length) {
+            if (sb_had[sb_k] == 1) {
+                this.declareLocal(sb_names[sb_k], sb_ptrs[sb_k], sb_types[sb_k], sb_mochas[sb_k]);
+            } else {
+                this.local_ptrs.remove(sb_names[sb_k]);
+                this.local_types.remove(sb_names[sb_k]);
+                this.local_mocha_types.remove(sb_names[sb_k]);
+            };
+            sb_k = sb_k + 1;
+        };
+    };
 
     function genVarDecl(node: ASTNode) -> null {
         this.expected_assign_type = node.type_str;
@@ -639,6 +680,7 @@ extend CodeGen {
     function genReturn(node: ASTNode) -> null {
         if (node.left == null) {
             this.emitPopAllTryFrames();
+            this.emit("  call void @mocha_stack_pop()");
             this.emit("  ret void");
             return;
         };
@@ -649,12 +691,14 @@ extend CodeGen {
 
         if (ret_type == "void") {
             this.emitPopAllTryFrames();
+            this.emit("  call void @mocha_stack_pop()");
             this.emit("  ret void");
             return;
         };
 
         var coerced: str = this.coerceToType(val_reg, val_type, ret_type);
         this.emitPopAllTryFrames();
+        this.emit("  call void @mocha_stack_pop()");
         this.emit("  ret " + ret_type + " " + coerced);
     };
 
@@ -681,11 +725,7 @@ extend CodeGen {
         };
 
         this.emit(then_lbl + ":");
-        var bi: int = 0;
-        while (bi < node.body.length) {
-            this.genStmt(node.body[bi]);
-            bi = bi + 1;
-        };
+        this.genScopedBody(node.body);
         this.emitBrIfNeeded(end_lbl);
 
         // else-ifs
@@ -702,30 +742,18 @@ extend CodeGen {
                 var elif_else:   str     = "elif_else_" + str(count) + "_" + str(ei);
                 this.emit("  br i1 " + ec_i1 + ", label %" + elif_then + ", label %" + elif_else);
                 this.emit(elif_then + ":");
-                var ebi: int = 0;
-                while (ebi < elif_node.body.length) {
-                    this.genStmt(elif_node.body[ebi]);
-                    ebi = ebi + 1;
-                };
+                this.genScopedBody(elif_node.body);
                 this.emitBrIfNeeded(end_lbl);
                 this.emit(elif_else + ":");
                 ei = ei + 1;
             };
             if (node.else_body.length > 0) {
-                var eli: int = 0;
-                while (eli < node.else_body.length) {
-                    this.genStmt(node.else_body[eli]);
-                    eli = eli + 1;
-                };
+                this.genScopedBody(node.else_body);
             };
             this.emitBrIfNeeded(end_lbl);
         } else if (node.else_body.length > 0) {
             this.emit(else_lbl + ":");
-            var eli2: int = 0;
-            while (eli2 < node.else_body.length) {
-                this.genStmt(node.else_body[eli2]);
-                eli2 = eli2 + 1;
-            };
+            this.genScopedBody(node.else_body);
             this.emitBrIfNeeded(end_lbl);
         };
 
@@ -754,11 +782,7 @@ extend CodeGen {
         var cond_i1:     str = this.boolToI1(this.exprReg(cond_result), this.exprType(cond_result));
         this.emit("  br i1 " + cond_i1 + ", label %" + body_lbl + ", label %" + end_lbl);
         this.emit(body_lbl + ":");
-        var i: int = 0;
-        while (i < node.body.length) {
-            this.genStmt(node.body[i]);
-            i = i + 1;
-        };
+        this.genScopedBody(node.body);
         this.emitBrIfNeeded(cond_lbl);
         this.emit(end_lbl + ":");
 
@@ -769,21 +793,20 @@ extend CodeGen {
     function genDoWhile(node: ASTNode) -> null {
         var count:    int = this.temp_count;
         var body_lbl: str = "dowhile_body_" + str(count);
+        var cond_lbl: str = "dowhile_cond_" + str(count);
         var end_lbl:  str = "dowhile_end_"  + str(count);
         this.temp_count = this.temp_count + 1;
 
         var prev_break:    str = this.break_label;
         var prev_continue: str = this.continue_label;
         this.break_label    = end_lbl;
-        this.continue_label = body_lbl;
+        this.continue_label = cond_lbl;
 
         this.emit("  br label %" + body_lbl);
         this.emit(body_lbl + ":");
-        var i: int = 0;
-        while (i < node.body.length) {
-            this.genStmt(node.body[i]);
-            i = i + 1;
-        };
+        this.genScopedBody(node.body);
+        this.emitBrIfNeeded(cond_lbl);
+        this.emit(cond_lbl + ":");
         var cond_result: str = this.genExpr(node.condition);
         var cond_i1:     str = this.boolToI1(this.exprReg(cond_result), this.exprType(cond_result));
         this.emit("  br i1 " + cond_i1 + ", label %" + body_lbl + ", label %" + end_lbl);
@@ -801,13 +824,14 @@ extend CodeGen {
         var count:    int = this.temp_count;
         var cond_lbl: str = "for_cond_" + str(count);
         var body_lbl: str = "for_body_" + str(count);
+        var step_lbl: str = "for_step_" + str(count);
         var end_lbl:  str = "for_end_"  + str(count);
         this.temp_count = this.temp_count + 1;
 
         var prev_break:    str = this.break_label;
         var prev_continue: str = this.continue_label;
         this.break_label    = end_lbl;
-        this.continue_label = cond_lbl;
+        this.continue_label = step_lbl;
 
         this.genStmt(node.left); // init
         this.emit("  br label %" + cond_lbl);
@@ -816,11 +840,9 @@ extend CodeGen {
         var cond_i1:     str = this.boolToI1(this.exprReg(cond_result), this.exprType(cond_result));
         this.emit("  br i1 " + cond_i1 + ", label %" + body_lbl + ", label %" + end_lbl);
         this.emit(body_lbl + ":");
-        var i: int = 0;
-        while (i < node.body.length) {
-            this.genStmt(node.body[i]);
-            i = i + 1;
-        };
+        this.genScopedBody(node.body);
+        this.emitBrIfNeeded(step_lbl);
+        this.emit(step_lbl + ":");
         this.genExpr(node.right); // step
         this.emitBrIfNeeded(cond_lbl);
         this.emit(end_lbl + ":");
@@ -879,11 +901,7 @@ extend CodeGen {
         this.emit("  store " + llvm_type + " " + elem_tmp + ", " + llvm_type + "* " + var_ptr);
         this.declareLocal(node.value, var_ptr, llvm_type, var_mocha_type);
 
-        var i: int = 0;
-        while (i < node.body.length) {
-            this.genStmt(node.body[i]);
-            i = i + 1;
-        };
+        this.genScopedBody(node.body);
 
         var next_tmp: str = this.freshTemp();
         var idx_tmp2: str = this.freshTemp();
@@ -959,11 +977,7 @@ extend CodeGen {
                     var wc_i1:     str = this.boolToI1(this.exprReg(wc_result), this.exprType(wc_result));
                     this.emit("  br i1 " + wc_i1 + ", label %" + body_lbl + ", label %" + next_lbl);
                     this.emit(body_lbl + ":");
-                    var wbi: int = 0;
-                    while (wbi < case_node.body.length) {
-                        this.genStmt(case_node.body[wbi]);
-                        wbi = wbi + 1;
-                    };
+                    this.genScopedBody(case_node.body);
                     this.emitBrIfNeeded(end_lbl);
                     // remove binding
                     this.local_ptrs.remove(case_node.left.value);
@@ -989,11 +1003,7 @@ extend CodeGen {
 
                 this.emit("  br i1 " + cmp + ", label %" + body_lbl2 + ", label %" + next_lbl);
                 this.emit(body_lbl2 + ":");
-                var bi2: int = 0;
-                while (bi2 < case_node.body.length) {
-                    this.genStmt(case_node.body[bi2]);
-                    bi2 = bi2 + 1;
-                };
+                this.genScopedBody(case_node.body);
                 this.emitBrIfNeeded(end_lbl);
             };
 
@@ -1005,11 +1015,7 @@ extend CodeGen {
         while (di < default_indices.length) {
             this.emit("match_default_" + str(count) + ":");
             var def_node: ASTNode = node.cases[default_indices[di]];
-            var dbi: int = 0;
-            while (dbi < def_node.body.length) {
-                this.genStmt(def_node.body[dbi]);
-                dbi = dbi + 1;
-            };
+            this.genScopedBody(def_node.body);
             this.emitBrIfNeeded(end_lbl);
             di = di + 1;
         };

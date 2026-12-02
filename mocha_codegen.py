@@ -456,7 +456,7 @@ class CodeGen:
                     f"Internal compiler error: field '{node.member}' not found on '{class_name}'",
                     node.line, node.col
                 )
-            field_type = to_llvm_type(fields[idx][1])
+            field_type = fields[idx][1]
             ptr = self.fresh_temp()
             self.emit(f"  {ptr} = getelementptr %struct.{class_name}, %struct.{class_name}* {obj_val}, i32 0, i32 {idx}  ; field {node.member}")
             return ("field", ptr, field_type)
@@ -3200,7 +3200,7 @@ class CodeGen:
                     fn_typed = self.fresh_temp()
                     result = self.fresh_temp()
                     self.emit(f"  {fn_typed} = bitcast i8* {fn_ptr} to {call_ret} ({param_types})*")
-                    self.emit(f"  {result} = call {call_ret} {fn_typed}({boxed_str}, i8* {env_ptr})")
+                    self.emit(f"  {result} = call {call_ret} {fn_typed}({(boxed_str + ', ') if boxed_str else ''}i8* {env_ptr})")
                     return (result, call_ret)
             
             # Native function mapping — c_sqrt → mocha_wrap_sqrt_f etc.
@@ -3828,7 +3828,7 @@ class CodeGen:
 
         if has_capture:
             param_type_str = ", ".join(["i8*"] * len(node.params))
-            self.emit(f"  {fn_cast} = bitcast {ret_llvm} ({param_type_str}, {env_type}*)* @{lambda_name} to i8*")
+            self.emit(f"  {fn_cast} = bitcast {ret_llvm} ({(param_type_str + ', ') if param_type_str else ''}{env_type}*)* @{lambda_name} to i8*")
             env_cast2 = self.fresh_temp()
             self.emit(f"  {env_cast2} = bitcast {env_type}* {env_ptr_reg} to i8*")
             bundle = self._emit_bundle(fn_cast, env_cast2, ret_tag)
@@ -4956,6 +4956,7 @@ class CodeGen:
         val = self.fresh_temp()
         self.emit(f"  {val} = load {src_llvm_type}, {src_llvm_type}* {raw_ptr}")
         self.emit(f"  store {src_llvm_type} {val}, {src_llvm_type}* {elem_ptr}")
+        prev_lc_local = self.locals.get(node.var_name)
         self.locals[node.var_name] = (elem_ptr, src_llvm_type)
 
         # ── Condition handling ──
@@ -5036,8 +5037,11 @@ class CodeGen:
         self.emit(f"  br label %{loop_lbl}")
         self.emit(f"{end_lbl}:")
 
-        # Clean up loop variable
-        del self.locals[node.var_name]
+        # Clean up loop variable (put an outer variable of the same name back)
+        if prev_lc_local is not None:
+            self.locals[node.var_name] = prev_lc_local
+        else:
+            del self.locals[node.var_name]
 
         # Return result array
         final = self.fresh_temp()

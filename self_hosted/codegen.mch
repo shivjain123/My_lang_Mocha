@@ -68,6 +68,8 @@ extend CodeGen {
             ci = ci + 1;
         };
 
+        this.loadImports(program);
+        this.registerAllParams(program);
         // Register all native functions first
         var ni: int = 0;
         while (ni < program.children.length) {
@@ -482,9 +484,19 @@ function main(didLoad, source_file: str) -> null {
     // Step 4: Type check
     var tc: TypeChecker = TypeChecker();
     tc.check(ast);
+    if (tc.errors.length > 0) {
+        exit_program(1);
+    };
 
     // Step 5: Codegen
     var cg: CodeGen = CodeGen();
+    var sf_copy: str = "";
+    var sfi: int = 0;
+    while (sfi < source_file.length) {
+        sf_copy = sf_copy + source_file.charAt(sfi);
+        sfi = sfi + 1;
+    };
+    cg.source_file = sf_copy;
     var ir: str = cg.generate(ast);
 
     // Step 6: Write output

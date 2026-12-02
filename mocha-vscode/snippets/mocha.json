@@ -12,7 +12,7 @@
   "Mocha Entry Point": {
     "prefix": "entry",
     "body": [
-      "function ${1:main}(didLoad, args: str[]) -> null {",
+      "function ${1:main}(didLoad) -> null {",
       "\t${2:// entry point}",
       "};"
     ],
@@ -137,7 +137,7 @@
   },
 
   "Mocha Import Named": {
-    "prefix": "import",
+    "prefix": "importas",
     "body": [
       "import ${1:alias} from \"${2:library}\" as ${3:name};"
     ],
@@ -191,7 +191,7 @@
   "Mocha Sym Diff": {
     "prefix": "symdiff",
     "body": [
-      "var ${1:result}: Expr = sym_simplify(sym_diff(${2:expr}, \"${3:x}\"));",
+      "var ${1:result}: Expr = sym_diff(${2:expr}, \"${3:x}\");",
       "print(sym_print(${1:result}), newLine=true);"
     ],
     "description": "Mocha SymCha symbolic differentiation"

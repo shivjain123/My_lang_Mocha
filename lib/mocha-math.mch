@@ -6,18 +6,18 @@
 //FFI
 local function c_print_err(msg: str) -> null native mocha_print_stderr;
 local function c_exit(code: int) -> null native mocha_exit;
-function mocha_ext_float_cosec_ffi(x: float, mes: int) -> float native mocha_ext_float_cosec_impl;
-function mocha_ext_float_sec_ffi(x: float, mes: int) -> float native mocha_ext_float_sec_impl;
-function mocha_ext_float_cot_ffi(x: float, mes: int) -> float native mocha_ext_float_cot_impl;
-function mocha_ext_float_inv_cosec_ffi(x: float) -> Complex native mocha_ext_float_inv_cosec_impl;
-function mocha_ext_float_inv_sec_ffi(x: float) -> Complex native mocha_ext_float_inv_sec_impl;
-function mocha_ext_float_inv_cot_ffi(x: float) -> float native mocha_ext_float_inv_cot_impl;
-function mocha_ext_float_cosech_ffi(x: float) -> float native mocha_ext_float_cosech_c;
-function mocha_ext_float_sech_ffi(x: float) -> float native mocha_ext_float_sech_c;
-function mocha_ext_float_coth_ffi(x: float) -> float native mocha_ext_float_coth_c;
-function mocha_ext_float_inv_cosech_ffi(x: float) -> float native mocha_ext_float_inv_cosech_c;
-function mocha_ext_float_inv_sech_ffi(x: float) -> Complex native mocha_ext_float_inv_sech_c;
-function mocha_ext_float_inv_coth_ffi(x: float) -> float native mocha_ext_float_inv_coth_c;
+local function mocha_ext_float_cosec_ffi(x: float, mes: int) -> float native mocha_ext_float_cosec_impl;
+local function mocha_ext_float_sec_ffi(x: float, mes: int) -> float native mocha_ext_float_sec_impl;
+local function mocha_ext_float_cot_ffi(x: float, mes: int) -> float native mocha_ext_float_cot_impl;
+local function mocha_ext_float_inv_cosec_ffi(x: float) -> Complex native mocha_ext_float_inv_cosec_impl;
+local function mocha_ext_float_inv_sec_ffi(x: float) -> Complex native mocha_ext_float_inv_sec_impl;
+local function mocha_ext_float_inv_cot_ffi(x: float) -> float native mocha_ext_float_inv_cot_impl;
+local function mocha_ext_float_cosech_ffi(x: float) -> float native mocha_ext_float_cosech_c;
+local function mocha_ext_float_sech_ffi(x: float) -> float native mocha_ext_float_sech_c;
+local function mocha_ext_float_coth_ffi(x: float) -> float native mocha_ext_float_coth_c;
+local function mocha_ext_float_inv_cosech_ffi(x: float) -> float native mocha_ext_float_inv_cosech_c;
+local function mocha_ext_float_inv_sech_ffi(x: float) -> Complex native mocha_ext_float_inv_sech_c;
+local function mocha_ext_float_inv_coth_ffi(x: float) -> float native mocha_ext_float_inv_coth_c;
 
 // =============================================
 // CONSTANTS

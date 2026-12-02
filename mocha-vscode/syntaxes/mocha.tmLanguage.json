@@ -95,7 +95,7 @@
       "patterns": [
         {
           "name": "keyword.control.mocha",
-          "match": "\\b(if|else|while|do|for|each|in|match|case|default|return|break|continue|when)\\b"
+          "match": "\\b(if|else|while|do|for|each|in|match|case|default|return|break|continue|when|try|rescue|fail|rethrow)\\b"
         },
         {
           "name": "keyword.declaration.mocha",
@@ -103,15 +103,11 @@
         },
         {
           "name": "keyword.modifier.mocha",
-          "match": "\\b(private|protected|shared|this|new)\\b"
-        },
-        {
-          "name": "keyword.operator.word.mocha",
-          "match": "\\b(and|or|not)\\b"
+          "match": "\\b(private|protected|shared|local|this|weak|new)\\b"
         },
         {
           "name": "keyword.other.mocha",
-          "match": "\\b(didLoad|print|constructor)\\b"
+          "match": "\\b(didLoad|print|constructor|newLine|start)\\b"
         }
       ]
     },
@@ -120,7 +116,7 @@
       "patterns": [
         {
           "name": "storage.type.primitive.mocha",
-          "match": "\\b(int|float|bool|str|vast|null|dict|set|void)\\b"
+          "match": "\\b(int|float|bool|str|vast|null|dict|set)\\b"
         }
       ]
     },
@@ -205,6 +201,10 @@
         {
           "name": "keyword.operator.arithmetic.mocha",
           "match": "(\\+|-|\\*|/|%|\\+\\+|--)"
+        },
+        {
+          "name": "keyword.operator.logical.mocha",
+          "match": "(&&|\\|\\||!(?!=))"
         },
         {
           "name": "keyword.operator.bitwise.mocha",

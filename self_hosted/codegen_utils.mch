@@ -53,6 +53,18 @@ class CodeGen {
     var method_return_types:  HashTable;
     var lib_functions:        HashTable;
     var ext_native_names:     HashTable;
+    var lib_seen: HashTable;
+    var inh_names: str[];
+    var inh_owners: str[];
+    var inh_visited: str[];
+    var emitted_line: int;
+    var source_file: str;
+    var push_name: str;
+    var push_line: int;
+    var param_table: HashTable;
+    var param_defaults: ASTNode[];
+    var lib_consts: HashTable;
+    var mchi_alias: str;
     var extra_declares:       str[];
     var type_declarations:    str[];
     var entry_allocas:        str[];
@@ -95,6 +107,18 @@ class CodeGen {
         this.method_return_types  = HashTable();
         this.lib_functions        = HashTable();
         this.ext_native_names     = HashTable();
+        this.lib_seen = HashTable();
+        this.inh_names = [];
+        this.inh_owners = [];
+        this.inh_visited = [];
+        this.emitted_line = -1;
+        this.source_file = "";
+        this.push_name = "";
+        this.push_line = 0;
+        this.param_table = HashTable();
+        this.param_defaults = [];
+        this.lib_consts = HashTable();
+        this.mchi_alias = "";
         this.extra_declares       = [];
         this.type_declarations    = [];
         this.entry_allocas        = [];
@@ -416,6 +440,37 @@ class CodeGen {
         return "";
     };
 
+    function flattenClassFields(class_name: str, want_mocha: bool, depth: int) -> str {
+        if (depth > 16) { return ""; };
+        if (this.class_node_index.has(class_name) == false) { return ""; };
+        var fc_s: str = this.class_node_index.get(class_name); this.keep.push(fc_s);
+        var fc_node: ASTNode = this.class_node_list[fc_s.toInt()];
+        var fc_out: str = "";
+        var fc_i: int = 0;
+        while (fc_i < fc_node.children.length) {
+            var fc_p: str = this.flattenClassFields(fc_node.children[fc_i].value, want_mocha, depth + 1);
+            this.keep.push(fc_p);
+            if (fc_p != "") {
+                if (fc_out != "") { fc_out = fc_out + ","; };
+                fc_out = fc_out + fc_p;
+            };
+            fc_i = fc_i + 1;
+        };
+        var fc_j: int = 0;
+        while (fc_j < fc_node.body.length) {
+            var fc_m: ASTNode = fc_node.body[fc_j];
+            if (fc_m.kind == "FieldDecl") {
+                var fc_t: str = fc_m.type_str;
+                if (want_mocha == false) { fc_t = this.toLLVMType(fc_m.type_str); };
+                if (fc_out != "") { fc_out = fc_out + ","; };
+                fc_out = fc_out + fc_m.value + "|" + fc_t;
+            };
+            fc_j = fc_j + 1;
+        };
+        this.keep.push(fc_out);
+        return fc_out;
+    };
+
     function registerClassFields(class_name: str, body: ASTNode[]) -> null {
         var llvm_encoded:  str = "";
         var mocha_encoded: str = "";
@@ -436,6 +491,14 @@ class CodeGen {
         };
         this.putCF(class_name, llvm_encoded);
         this.putCMF(class_name, mocha_encoded);
+        if (this.class_node_index.has(class_name)) {
+            var rcf_l: str = this.flattenClassFields(class_name, false, 0);
+            var rcf_m: str = this.flattenClassFields(class_name, true, 0);
+            this.keep.push(rcf_l);
+            this.keep.push(rcf_m);
+            this.putCF(class_name, rcf_l);
+            this.putCMF(class_name, rcf_m);
+        };
     };
 
     // --------------------------------------------------------

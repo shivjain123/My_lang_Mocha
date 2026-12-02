@@ -89,25 +89,34 @@ class Evaluator:
             return env.get(node.name)
 
         elif t == 'BinaryOp':
-            left = self.eval(node.left, env)
-            right = self.eval(node.right, env)
             op = node.op
+            left = self.eval(node.left, env)
+            if op == '&&':
+                return bool(left) and bool(self.eval(node.right, env))
+            if op == '||':
+                return bool(left) or bool(self.eval(node.right, env))
+            right = self.eval(node.right, env)
             if op == '+':   return left + right
             if op == '-':   return left - right
             if op == '*':   return left * right
             if op == '/':
                 if right == 0:
                     raise ZeroDivisionError("Division by zero is prohibited in Mocha")
+                if type(left) is int and type(right) is int:
+                    q = abs(left) // abs(right)
+                    return q if (left < 0) == (right < 0) else -q
                 return left / right
-            if op == '%':   return left % right
+            if op == '%':
+                if type(left) is int and type(right) is int:
+                    r = abs(left) % abs(right)
+                    return -r if left < 0 else r
+                return left % right
             if op == '==':  return left == right
             if op == '!=':  return left != right
             if op == '<':   return left < right
             if op == '>':   return left > right
             if op == '<=':  return left <= right
             if op == '>=':  return left >= right
-            if op == '&&':  return left and right
-            if op == '||':  return left or right
             raise NotImplementedError(f"Unknown operator: {op}")
 
         elif t == 'UnaryOp':
@@ -171,7 +180,11 @@ class Evaluator:
             elif node.op == '/=':
                 if val == 0:
                     raise ZeroDivisionError("Division by zero is prohibited in Mocha")
-                result = current / val
+                if type(current) is int and type(val) is int:
+                    q = abs(current) // abs(val)
+                    result = q if (current < 0) == (val < 0) else -q
+                else:
+                    result = current / val
             else:
                 result = val
             self.eval_lvalue_set(node.target, result, env)
@@ -298,19 +311,30 @@ class Evaluator:
         elif t == 'MatchStmt':
             val = self.eval(node.value, env)
             for case in node.cases:
+                if case.is_default or case.pattern is None:
+                    continue
+                child = env.child()
+                if type(case.pattern).__name__ == 'RangeNode':
+                    lo = self.eval(case.pattern.start, env)
+                    hi = self.eval(case.pattern.end, env)
+                    matched = lo <= val <= hi
+                elif case.condition is not None and isinstance(case.pattern, Identifier):
+                    child.set(case.pattern.name, val)
+                    matched = True
+                else:
+                    matched = (val == self.eval(case.pattern, env))
+                if matched and case.condition is not None:
+                    matched = bool(self.eval(case.condition, child))
+                if matched:
+                    for stmt in case.body:
+                        self.eval(stmt, child)
+                    return None
+            for case in node.cases:
                 if case.is_default:
                     child = env.child()
                     for stmt in case.body:
                         self.eval(stmt, child)
                     return None
-                if case.pattern is not None:
-                    case_val = self.eval(case.pattern, env)
-                    if val == case_val:
-                        if case.condition is None or self.eval(case.condition, env):
-                            child = env.child()
-                            for stmt in case.body:
-                                self.eval(stmt, child)
-                            return None
             return None
 
         elif t == 'TupleLiteral':
@@ -352,7 +376,17 @@ class Evaluator:
             )
 
         else:
-            return None
+            names = {
+                'ClassDecl': 'classes', 'InterfaceDecl': 'interfaces',
+                'ExtendDecl': 'extend blocks', 'SetLiteral': 'sets',
+                'SetIterable': 'sets', 'TryRescue': 'try/rescue',
+                'FailStmt': 'fail', 'RethrowStmt': 'rethrow',
+                'TagDecl': 'tags', 'TagAccess': 'tags',
+                'ImportStmt': 'imports', 'RowSlice': 'row slices',
+                'ColSlice': 'column slices', 'ComplexLiteral': 'complex numbers',
+                'AwaitExpr': 'await', 'QualifiedMethodCall': 'qualified method calls',
+            }
+            raise NotImplementedError(f"{names.get(t, t)} (compile with `mocha` to use this)")
 
     # ══════════════════════════════════════════
     # LVALUE HELPERS — get/set for any assignable target
@@ -447,7 +481,10 @@ class Evaluator:
         return None
 
     def eval_user_func(self, fn, arg_nodes, env):
-        call_env = env.child()
+        global_env = env
+        while global_env.parent:
+            global_env = global_env.parent
+        call_env = global_env.child()
         for i, param in enumerate(fn.params):
             if i < len(arg_nodes):
                 arg = arg_nodes[i]
@@ -461,7 +498,7 @@ class Evaluator:
         return None
 
     def eval_print(self, node, env):
-        newline = True
+        newline = False
         parts = []
         for arg in node.args:
             if isinstance(arg, Assignment):
@@ -475,7 +512,10 @@ class Evaluator:
                     parts.append("null")
                 else:
                     parts.append(str(val))
-        print("".join(parts), end="\n" if newline else "")
+        text = ("\n" if newline else "") + "".join(parts)
+        print(text, end="", flush=True)
+        if text:
+            self.line_open = not text.endswith("\n")
         return None
 
     def eval_method_call(self, node, env):
@@ -565,13 +605,21 @@ def run_repl():
     print("║   'clear' to reset state         ║")
     print("║   'vars' to show variables       ║")
     print("╚══════════════════════════════════╝")
-    print("⚠️  REPL uses Python runtime for collections.\nType safety is enforced at runtime, which is not available here.\nFor true Mocha semantics (type-safe arrays, fixed-point, FFI, imports etc.), compile with `mocha`.")
+    print("⚠️  REPL uses Python's runtime, so it differs from compiled Mocha:")
+    print("    - no type checking or move-only rules (var b = a just aliases a list)")
+    print("    - ints are unbounded (compiled int is 32-bit, vast is 64-bit)")
+    print("    - floats are plain doubles, not fixed-point")
+    print("    - no imports or FFI; for real Mocha semantics, compile with `mocha`")
     
     buffer = ""
     prompt = "mocha> "
     depth = 0
 
     while True:
+        if getattr(evaluator, 'line_open', False):
+            print()
+            evaluator.line_open = False
+
         try:
             line = input(prompt)
         except (EOFError, KeyboardInterrupt):
@@ -620,7 +668,7 @@ def run_repl():
         if line.strip() == 'help':
             print("""
         ╔══════════════════════════════════════════════════════╗
-        ║              Mocha REPL v0.9 — Help                  ║
+        ║              Mocha REPL v1.8 — Help                  ║
         ╠══════════════════════════════════════════════════════╣
         ║  COMMANDS                                            ║
         ║    help      show this help                          ║
@@ -647,9 +695,8 @@ def run_repl():
         ║    s.trimLeft()          s.trimRight()               ║
         ║    s.rip()               s.charAt(i)                 ║
         ║    s.repeat(n)           s.padLeft(w,fill)           ║
-        ║    s.padRight(w,fill)    s.isPalindrome()            ║
-        ║    s.isAlpha()           s.isNumeric()               ║
-        ║    s.isAlphaNumeric()    s.occurs(sub)               ║
+        ║    s.padRight(w,fill)    s.isAlpha()                 ║
+        ║    s.isNumeric()         s.isAlphaNumeric()          ║
         ╠══════════════════════════════════════════════════════╣
         ║  ARRAY METHODS                                       ║
         ║    arr.length            arr.push(x)                 ║
@@ -667,7 +714,10 @@ def run_repl():
         ╠══════════════════════════════════════════════════════╣
         ║  LIMITATIONS                                         ║
         ║    No FFI / native functions                         ║
-        ║    No lib imports                                     ║
+        ║    No imports or lib functions (e.g. mocha-string)   ║
+        ║    No classes, sets, tags, try/rescue, interfaces    ║
+        ║    No type checking or move-only rules               ║
+        ║    Ints are unbounded (compiled int = 32-bit)        ║
         ║    String literals need var: var s:str="hi"          ║
         ║    Python float semantics (not fixed-point)          ║
         ║    For full Mocha: compile with `mocha`              ║

@@ -106,3 +106,5 @@ decomp_out/
 decompiler_dev/
 decomp_out_baseline/
 self_hosted/*.bak
+self_hosted/*_test.mch
+self_hosted/*_test[1-9].mch

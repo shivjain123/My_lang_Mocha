@@ -31,9 +31,13 @@ class TypeChecker {
     var tag_types:      str[];
     var class_names:    str[];
     var current_shared: bool;
+    var mf_keep: str[];
+    var mf_alias: str;
 
     function constructor() -> null {
         this.symbols        = ScopeManager();
+        this.mf_keep = [];
+        this.mf_alias = "";
         this.current_class  = "";
         this.current_return = "";
         this.loop_depth     = 0;
@@ -2455,12 +2459,295 @@ class TypeChecker {
         this.current_class = prev_class;
     };
 
+    // --------------------------------------------------------
+    // imported library manifests (.mchi): declare their names for the checker
+    // --------------------------------------------------------
+
+    function tcTrim(s: str) -> str {
+        var a: int = 0;
+        var b: int = s.length - 1;
+        var go_a: bool = true;
+        while (go_a) {
+            if (a > b) { go_a = false; } else {
+                var ca: str = s.charAt(a);
+                if (ca == " " || ca == "\r" || ca == "\n") { a = a + 1; } else { go_a = false; };
+            };
+        };
+        var go_b: bool = true;
+        while (go_b) {
+            if (b < a) { go_b = false; } else {
+                var cb: str = s.charAt(b);
+                if (cb == " " || cb == "\r" || cb == "\n") { b = b - 1; } else { go_b = false; };
+            };
+        };
+        if (b < a) { return ""; };
+        return s.substring(a, b);
+    };
+
+    function tcFind(s: str, pat: str, from_i: int) -> int {
+        var pl: int = pat.length;
+        var i: int = from_i;
+        while (i + pl <= s.length) {
+            if (s.substring(i, i + pl - 1) == pat) { return i; };
+            i = i + 1;
+        };
+        return -1;
+    };
+
+    function tcStarts(s: str, pat: str) -> bool {
+        if (s.length < pat.length) { return false; };
+        return s.substring(0, pat.length - 1) == pat;
+    };
+
+    function mfDeclare(name: str, kind: str, type_str: str) -> null {
+        if (name == "") { return; };
+        this.mf_keep.push(name);
+        this.mf_keep.push(kind);
+        this.mf_keep.push(type_str);
+        if (kind == "class") {
+            var mc_i: int = 0;
+            var mc_have: bool = false;
+            while (mc_i < this.class_names.length) {
+                if (this.class_names[mc_i] == name) { mc_have = true; };
+                mc_i = mc_i + 1;
+            };
+            if (mc_have == false) { this.class_names.push(name); };
+        };
+        if (this.symbols.isDeclared(name)) { return; };
+        if (kind == "function") {
+            this.symbols.declareFunction(name, type_str);
+        } else if (kind == "class") {
+            this.symbols.declareClass(name);
+        } else {
+            this.symbols.declareSimple(name, type_str);
+        };
+    };
+
+    function mfFuncName(after: str) -> str {
+        var lp: int = this.tcFind(after, "(", 0);
+        if (lp < 1) { return ""; };
+        return this.tcTrim(after.substring(0, lp - 1));
+    };
+
+    function mfRetType(after: str) -> str {
+        var rp: int = this.tcFind(after, "->", 0);
+        if (rp < 0) { return ""; };
+        if (rp + 2 > after.length - 1) { return ""; };
+        var rest: str = this.tcTrim(after.substring(rp + 2, after.length - 1));
+        var np: int = this.tcFind(rest, " native ", 0);
+        if (np > 0) { rest = this.tcTrim(rest.substring(0, np - 1)); };
+        return rest;
+    };
+
+    function loadManifestLine(raw: str, depth: int) -> null {
+        var line: str = this.tcTrim(raw);
+        if (line.length < 2) { return; };
+
+        if (this.tcStarts(line, "// mocha-lib-deps:")) {
+            if (line.length <= 18) { return; };
+            var deps: str = this.tcTrim(line.substring(18, line.length - 1));
+            var ds: int = 0;
+            var di: int = 0;
+            while (di <= deps.length) {
+                var dend: bool = di == deps.length;
+                if (dend == false) {
+                    if (deps.charAt(di) == ",") { dend = true; };
+                };
+                if (dend) {
+                    if (di > ds) {
+                        var dn: str = this.tcTrim(deps.substring(ds, di - 1));
+                        if (dn.length > 0) {
+                            var tc_sv_alias: str = this.mf_alias;
+                            this.mf_alias = "";
+                            this.loadManifestFile(dn, depth + 1);
+                            this.mf_alias = tc_sv_alias;
+                        };
+                    };
+                    ds = di + 1;
+                };
+                di = di + 1;
+            };
+            return;
+        };
+        if (this.tcStarts(line, "//")) { return; };
+        if (line.charAt(line.length - 1) == ";") {
+            line = this.tcTrim(line.substring(0, line.length - 2));
+        };
+        if (line.length < 4) { return; };
+        if (this.tcStarts(line, "local function ")) { return; };
+
+        if (this.tcStarts(line, "function ")) {
+            if (line.length > 9) {
+                var f_after: str = line.substring(9, line.length - 1);
+                var f_name: str = this.mfFuncName(f_after);
+                var f_ret:  str = this.mfRetType(f_after);
+                if (f_name != "" && f_ret != "") {
+                    var f_key: str = f_name;
+                    if (this.mf_alias != "") { f_key = this.mf_alias + "." + f_name; };
+                    this.mfDeclare(f_key, "function", f_ret);
+                };
+            };
+            return;
+        };
+
+        if (this.tcStarts(line, "const ")) {
+            if (line.length > 6) {
+                var c_rest: str = line.substring(6, line.length - 1);
+                var c_colon: int = this.tcFind(c_rest, ":", 0);
+                if (c_colon > 0 && c_colon + 1 <= c_rest.length - 1) {
+                    var c_name: str = this.tcTrim(c_rest.substring(0, c_colon - 1));
+                    var c_tail: str = c_rest.substring(c_colon + 1, c_rest.length - 1);
+                    var c_eq: int = this.tcFind(c_tail, "=", 0);
+                    var c_type: str = c_tail;
+                    if (c_eq > 0) { c_type = c_tail.substring(0, c_eq - 1); };
+                    var c_key: str = c_name;
+                    if (this.mf_alias != "") { c_key = this.mf_alias + "." + c_name; };
+                    this.mfDeclare(c_key, "simple", this.tcTrim(c_type));
+                };
+            };
+            return;
+        };
+
+        if (this.tcStarts(line, "extend ")) {
+            if (line.length > 7) {
+                var e_rest: str = line.substring(7, line.length - 1);
+                var e_sp: int = this.tcFind(e_rest, " ", 0);
+                var e_fp: int = this.tcFind(e_rest, "function ", 0);
+                if (e_sp > 0 && e_fp > 0 && e_fp + 9 <= e_rest.length - 1) {
+                    var e_type:  str = e_rest.substring(0, e_sp - 1);
+                    var e_after: str = e_rest.substring(e_fp + 9, e_rest.length - 1);
+                    var e_name:  str = this.mfFuncName(e_after);
+                    var e_ret:   str = this.mfRetType(e_after);
+                    if (e_name != "" && e_ret != "") { this.mfDeclare(e_type + "." + e_name, "function", e_ret); };
+                };
+            };
+            return;
+        };
+
+        if (this.tcStarts(line, "class ")) {
+            if (line.length > 6) {
+                var k_rest: str = line.substring(6, line.length - 1);
+                var k_fld: int = this.tcFind(k_rest, " field ", 0);
+                var k_fn:  int = this.tcFind(k_rest, " function ", 0);
+                if (k_fld > 0) {
+                    var k_cls: str = this.tcTrim(k_rest.substring(0, k_fld - 1));
+                    if (k_fld + 7 <= k_rest.length - 1) {
+                        var k_f: str = this.tcTrim(k_rest.substring(k_fld + 7, k_rest.length - 1));
+                        var k_colon: int = this.tcFind(k_f, ":", 0);
+                        if (k_colon > 0 && k_colon + 1 <= k_f.length - 1) {
+                            var k_fname: str = this.tcTrim(k_f.substring(0, k_colon - 1));
+                            var k_ftype: str = this.tcTrim(k_f.substring(k_colon + 1, k_f.length - 1));
+                            this.mfDeclare(k_cls + "." + k_fname, "simple", k_ftype);
+                        };
+                    };
+                } else if (k_fn > 0) {
+                    var k_cls2: str = this.tcTrim(k_rest.substring(0, k_fn - 1));
+                    if (k_fn + 10 <= k_rest.length - 1) {
+                        var k_after: str = k_rest.substring(k_fn + 10, k_rest.length - 1);
+                        var k_mname: str = this.mfFuncName(k_after);
+                        var k_mret:  str = this.mfRetType(k_after);
+                        if (k_mname != "" && k_mret != "") { this.mfDeclare(k_cls2 + "." + k_mname, "function", k_mret); };
+                    };
+                } else {
+                    this.mfDeclare(this.tcTrim(k_rest), "class", "");
+                };
+            };
+            return;
+        };
+
+        if (this.tcStarts(line, "tag ")) {
+            var t_open:  int = this.tcFind(line, "{", 0);
+            var t_close: int = this.tcFind(line, "}", 0);
+            if (t_open > 4 && t_close > t_open) {
+                var t_name: str = this.tcTrim(line.substring(4, t_open - 1));
+                this.mfDeclare(t_name, "class", "");
+                var tt_i: int = 0;
+                var tt_have: bool = false;
+                while (tt_i < this.tag_types.length) {
+                    if (this.tag_types[tt_i] == t_name) { tt_have = true; };
+                    tt_i = tt_i + 1;
+                };
+                if (tt_have == false) { this.tag_types.push(t_name); };
+                if (t_close > t_open + 1) {
+                    var t_mem: str = line.substring(t_open + 1, t_close - 1);
+                    var ms: int = 0;
+                    var mi: int = 0;
+                    while (mi <= t_mem.length) {
+                        var mend: bool = mi == t_mem.length;
+                        if (mend == false) {
+                            if (t_mem.charAt(mi) == ",") { mend = true; };
+                        };
+                        if (mend) {
+                            if (mi > ms) {
+                                var mname: str = this.tcTrim(t_mem.substring(ms, mi - 1));
+                                if (mname != "") { this.mfDeclare(t_name + "." + mname, "simple", t_name); };
+                            };
+                            ms = mi + 1;
+                        };
+                        mi = mi + 1;
+                    };
+                };
+            };
+            return;
+        };
+    };
+
+    function loadManifestFile(lib_name: str, depth: int) -> null {
+        if (depth > 8) { return; };
+        var mpath: str = "../lib/" + lib_name + ".mchi";
+        this.mf_keep.push(mpath);
+        var has_m: bool = exists(mpath);
+        if (has_m == false) { return; };
+        var mf: File = open(mpath, "read");
+        var mtext: str = mf.read();
+        mf.close();
+        var mlen: int = mtext.length;
+        var mpos: int = 0;
+        var mstart: int = 0;
+        while (mpos <= mlen) {
+            var is_nl: bool = mpos == mlen;
+            if (is_nl == false) {
+                if (mtext.charAt(mpos) == "\n") { is_nl = true; };
+            };
+            if (is_nl) {
+                if (mpos > mstart) {
+                    var mline: str = mtext.substring(mstart, mpos - 1);
+                    this.loadManifestLine(mline, depth);
+                };
+                mstart = mpos + 1;
+            };
+            mpos = mpos + 1;
+        };
+    };
+
+    function loadImportedManifests(program: ASTNode) -> null {
+        var im_i: int = 0;
+        while (im_i < program.children.length) {
+            var imn: ASTNode = program.children[im_i];
+            if (imn.kind == "ImportStmt") {
+                var im_src: str = imn.type_str;
+                var im_file: bool = false;
+                if (im_src.length > 4) {
+                    if (im_src.substring(im_src.length - 4, im_src.length - 1) == ".mch") { im_file = true; };
+                };
+                if (im_file == false) {
+                    if (im_src != "") {
+                        this.mf_alias = imn.extra;
+                        this.loadManifestFile(im_src, 0);
+                        this.mf_alias = "";
+                    };
+                };
+            };
+            im_i = im_i + 1;
+        };
+    };
     function check(program: ASTNode) -> null {
         // --------------------------------------------------------
         // PRE-PASS — register all top-level signatures first
         // so functions/classes can reference each other regardless
         // of declaration order
         // --------------------------------------------------------
+        this.loadImportedManifests(program);
         this.registerParamCounts(program);
         var i: int = 0;
         while (i < program.children.length) {

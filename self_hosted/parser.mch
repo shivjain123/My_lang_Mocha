@@ -570,7 +570,7 @@ class Parser {
                 param.value = p_tok.value;
                 this.expect(TokenType.COLON, "Expected ':' after parameter name");
                 param.type_str = this.parse_type_str();
-                node.params.push(param);
+                if (this.pair(TokenType.ASSIGN)) { param.left = this.parse_expression(); }; node.params.push(param);
             };
             if (!this.check(TokenType.RPAREN) && !this.check(TokenType.PLUS)) {
                 this.expect(TokenType.COMMA, "Expected ',' between parameters");
@@ -1221,7 +1221,7 @@ class Parser {
             param.value = p_tok.value;
             this.expect(TokenType.COLON, "Expected ':' after parameter name");
             param.type_str = this.parse_type_str();
-            node.params.push(param);
+            if (this.pair(TokenType.ASSIGN)) { param.left = this.parse_expression(); }; node.params.push(param);
             if (!this.check(TokenType.RPAREN)) {
                 this.expect(TokenType.COMMA, "Expected ',' between lambda parameters");
             };

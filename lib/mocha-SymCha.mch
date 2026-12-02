@@ -24,8 +24,12 @@ multiples, linear chains of the basic functions, and x^n times sin, cos, exp
 or ln by parts (up to degree 2, any degree for ln); anything else makes
 sym_integral fall back to Simpson's rule. sym_limit tries direct evaluation,
 then L'Hopital (5 rounds), then a numerical estimate. sym_solve returns one
-root near the starting guess. Unsupported expression kinds stop sym_eval with
-an error.
+root near the starting guess. Unsupported expression kinds stop sym_eval with an error.
+sym_print_antidv prints a "no closed-form antiderivative" message instead of
+an antiderivative when any part of the integrand is unsupported; use
+sym_integral for a numerical value in that case. sym_laurent handles f(x)/x^n
+with a whole n of 1 or more and a single function on top (sin(x)/x works), but
+a sum on top such as (1+x)/x stops with a pole error.
 
 Part of the Mocha Scientific Library Ecosystem
 License: Apache 2.0
@@ -166,7 +170,7 @@ function tanh_e(a: Expr) -> Expr {
 //        quotient, power, log diff, trig, ln, exp
 // =============================================
 
-function sym_diff_pass(e: Expr, var_name: str) -> Expr {
+local function sym_diff_pass(e: Expr, var_name: str) -> Expr {
     match(e.kind) {
 
         // d/dx(c) = 0
@@ -300,7 +304,7 @@ function sym_partial2(e: Expr, var1: str, var2: str) -> Expr {
 // I made a loop to compensate
 // =============================================
 
-function to_superscript(s: str) -> str {
+local function to_superscript(s: str) -> str {
     var result: str = "";
     var i: int = 0;
     while (i < s.length) {
@@ -328,7 +332,7 @@ function to_superscript(s: str) -> str {
 // PRECEDENCE HELPER
 // Higher number = tighter binding
 // =============================================
-function sym_precedence(e: Expr) -> int {
+local function sym_precedence(e: Expr) -> int {
     if (e.kind == NUM) { return 5; };
     if (e.kind == VAR) { return 5; };
     if (e.kind == SIN) { return 5; };
@@ -352,7 +356,7 @@ function sym_precedence(e: Expr) -> int {
 };
 
 // Wrap in parens if child has lower precedence than parent
-function sym_print_parens(e: Expr, parent_prec: int) -> str {
+local function sym_print_parens(e: Expr, parent_prec: int) -> str {
     if (sym_precedence(e) < parent_prec) {
         return "(" + sym_print(e) + ")";
     };
@@ -474,15 +478,15 @@ function sym_print(e: Expr) -> str {
 // SIMPLIFICATION HELPERS
 // =============================================
 
-function is_num(e: Expr, v: float) -> bool {
+local function is_num(e: Expr, v: float) -> bool {
     return e.kind == NUM && e.value == v;
 };
 
-function is_zero(e: Expr) -> bool {
+local function is_zero(e: Expr) -> bool {
     return is_num(e, 0.0);
 };
 
-function is_one(e: Expr) -> bool {
+local function is_one(e: Expr) -> bool {
     return is_num(e, 1.0);
 };
 
@@ -663,7 +667,7 @@ function sym_simplify(e: Expr) -> Expr {
         case DIV:
             var dl: Expr = sym_simplify(e.left);
             var dr: Expr = sym_simplify(e.right);
-            if (dl.kind == NUM && dr.kind == NUM) { return num(dl.value / dr.value); };
+            if (dl.kind == NUM && dr.kind == NUM && dr.value != 0.0) { return num(dl.value / dr.value); };
             if (is_zero(dl)) { return num(0.0); };
             if (is_one(dr)) { return dl; };
             // f/f = 1
@@ -719,7 +723,10 @@ function sym_simplify(e: Expr) -> Expr {
             var pl: Expr = sym_simplify(e.left);
             var pr: Expr = sym_simplify(e.right);
             if (pl.kind == NUM && pr.kind == NUM) {
-                return num(c_pow(pl.value, pr.value));
+                var fold_ok: bool = true;
+                if (pl.value == 0.0 && pr.value < 0.0) { fold_ok = false; };
+                if (pl.value < 0.0) { fold_ok = false; };
+                if (fold_ok) { return num(c_pow(pl.value, pr.value)); };
             };
             if (is_one(pr)) { return pl; };
             if (is_zero(pr)) { return num(1.0); };
@@ -884,7 +891,7 @@ function sym_simplify(e: Expr) -> Expr {
     };
 };
 
-function sym_simplify_fix(prev: Expr, next: Expr) -> Expr {
+local function sym_simplify_fix(prev: Expr, next: Expr) -> Expr {
     if (sym_equal(prev, next)) { return next; };
     var after: Expr = sym_simplify(next);
     return sym_simplify_fix(next, after);
@@ -924,15 +931,27 @@ function sym_eval(e: Expr, var_name: str, val: float) -> float {
             return sym_eval(e.left, var_name, val) - sym_eval(e.right, var_name, val);
 
         case MUL:
-            return sym_eval(e.left, var_name, val) * sym_eval(e.right, var_name, val);
+            var mul_lv: float = sym_eval(e.left, var_name, val);
+            // 0 * ln(0): the x·ln(x) pieces of antiderivatives tend to 0, not an error
+            if (mul_lv == 0.0 && e.right.kind == LN) { return 0.0; };
+            return mul_lv * sym_eval(e.right, var_name, val);
 
         case DIV:
-            return sym_eval(e.left, var_name, val) / sym_eval(e.right, var_name, val);
+            var div_den: float = sym_eval(e.right, var_name, val);
+            if (div_den == 0.0) {
+                c_print_err("MochaLibError (mocha-SymCha): sym_eval divided by zero, the expression has a pole at this point.");
+                c_exit(2);
+            };
+            return sym_eval(e.left, var_name, val) / div_den;
 
         // f^g
         case POW:
             var pbase: float = sym_eval(e.left, var_name, val);
             var pexp: float = sym_eval(e.right, var_name, val);
+            if (pbase == 0.0 && pexp < 0.0) {
+                c_print_err("MochaLibError (mocha-SymCha): sym_eval raised zero to a negative power, the expression has a pole at this point.");
+                c_exit(2);
+            };
             if (pexp == float(int(pexp))) {
                 return fast_pow(pbase, int(pexp));
             };
@@ -951,6 +970,10 @@ function sym_eval(e: Expr, var_name: str, val: float) -> float {
 
         case LN:
             var lv: float = sym_eval(e.left, var_name, val);
+            if (lv == 0.0) {
+                c_print_err("MochaLibError (mocha-SymCha): sym_eval took ln of zero, which is minus infinity.");
+                c_exit(2);
+            };
             return lv.log().real;
         
         case EXP:
@@ -959,14 +982,26 @@ function sym_eval(e: Expr, var_name: str, val: float) -> float {
 
         case TAN:
             var tv: float = sym_eval(e.left, var_name, val);
+            if (tv.cos(RAD) == 0.0) {
+                c_print_err("MochaLibError (mocha-SymCha): sym_eval took tan at a pole (cos is 0), the expression has no finite value here.");
+                c_exit(2);
+            };
             return tv.tan(RAD);
 
         case INV_SIN:
             var asv: float = sym_eval(e.left, var_name, val);
+            if (asv < -1.0 || asv > 1.0) {
+                c_print_err("MochaLibError (mocha-SymCha): sym_eval took asin of a value outside [-1, 1], which has no real result.");
+                c_exit(2);
+            };
             return asv.inv_sin().real;
 
         case INV_COS:
             var acv: float = sym_eval(e.left, var_name, val);
+            if (acv < -1.0 || acv > 1.0) {
+                c_print_err("MochaLibError (mocha-SymCha): sym_eval took acos of a value outside [-1, 1], which has no real result.");
+                c_exit(2);
+            };
             return acv.inv_cos().real;
 
         case INV_TAN:
@@ -1000,8 +1035,8 @@ function sym_eval(e: Expr, var_name: str, val: float) -> float {
 // Falls back to expr*x for unsupported forms
 // =============================================
 
-// ============= HELPER ============== //
-function sym_has_var(e: Expr, var_name: str) -> bool {
+// ============= HELPERS ============== //
+local function sym_has_var(e: Expr, var_name: str) -> bool {
     if (e.kind == NUM) { return false; };
     if (e.kind == VAR) { return e.name == var_name; };
     if (sym_has_var(e.left, var_name)) { return true; };
@@ -1009,7 +1044,7 @@ function sym_has_var(e: Expr, var_name: str) -> bool {
     return false;
 };
 
-function linear_coeff(e: Expr, var_name: str) -> float {
+local function linear_coeff(e: Expr, var_name: str) -> float {
     if (e.kind == VAR && e.name == var_name) { return 1.0; };
     if (e.kind == MUL) {
         if (e.left.kind == NUM && e.right.kind == VAR && e.right.name == var_name) {
@@ -1098,6 +1133,10 @@ function sym_antidv(e: Expr, var_name: str) -> Expr {
 
             if (ibp_poly != null && ibp_func != null) {
                 var ibp_degree: int = int(ibp_poly.right.value);
+                // only whole, non-negative powers are handled below
+                if (ibp_poly.right.value != float(ibp_degree) || ibp_degree < 0) {
+                    return mul(e, var_e(var_name));
+                };
 
                 // ln case
                 if (ibp_func.kind == LN && ibp_func.left.kind == VAR && ibp_func.left.name == var_name) {
@@ -1208,6 +1247,13 @@ function sym_antidv(e: Expr, var_name: str) -> Expr {
 
         // ∫x^n dx and ∫(ax+b)^n dx
         case POW:
+            // n = -1 would divide by zero below: ∫(ax+b)^-1 = ln(ax+b)/a
+            if (e.right.kind == NUM && e.right.value == -1.0) {
+                var inv_a: float = linear_coeff(e.left, var_name);
+                if (inv_a != 0.0) {
+                    return div_e(ln_e(e.left), num(inv_a));
+                };
+            };
             if (e.left.kind == VAR && e.left.name == var_name && e.right.kind == NUM) {
                 var new_exp: Expr = num(e.right.value + 1.0);
                 return div_e(pow_e(e.left, new_exp), new_exp);  // existing
@@ -1322,7 +1368,12 @@ function sym_antidv(e: Expr, var_name: str) -> Expr {
 };
 
 function sym_print_antidv(e: Expr, var_name: str) -> str {
-    return sym_print(sym_simplify_full(sym_antidv(e, var_name))) + " + C";
+    var anti: Expr = sym_antidv(e, var_name);
+    // same fallback detector sym_integral uses: part of it could not be integrated
+    if (sym_antidv_has_fallback(anti, var_name)) {
+        return "(no closed-form antiderivative found, use sym_integral for a numerical value)";
+    };
+    return sym_print(sym_simplify_full(anti)) + " + C";
 };
 
 // =============================================
@@ -1332,25 +1383,32 @@ function sym_print_antidv(e: Expr, var_name: str) -> str {
 // falls back to Simpson's rule if symbolic fails
 // =============================================
 
+local function sym_antidv_has_fallback(a: Expr, var_name: str) -> bool {
+    if (a.kind == NUM || a.kind == VAR) { return false; };
+    // the fallback shape from sym_antidv: something * x
+    if (a.kind == MUL && a.left.kind != NUM && a.right.kind == VAR && a.right.name == var_name) { return true; };
+    if (sym_antidv_has_fallback(a.left, var_name)) { return true; };
+    if (a.right != null) { return sym_antidv_has_fallback(a.right, var_name); };
+    return false;
+};
+
 function sym_integral(e: Expr, var_name: str, a: float, b: float) -> float {
     var antidv: Expr = sym_antidv(e, var_name);
     // Detect fallback pattern — sym_antidv returns e*x when it can't handle input
     // Fallback result has kind MUL with right child VAR(var_name)
-    if (antidv.kind == MUL) {
-        if (antidv.right.kind == VAR && antidv.right.name == var_name) {
-            // Symbolic failed — fall back to Simpson's rule
-            var n: int = 1000;
-            var h: float = (b - a) / float(n);
-            var sum: float = sym_eval(e, var_name, a) + sym_eval(e, var_name, b);
-            var i: int = 1;
-            while (i < n) {
-                var xi: float = a + float(i) * h;
-                if (i % 2 == 0) { sum = sum + 2.0 * sym_eval(e, var_name, xi); }
-                else { sum = sum + 4.0 * sym_eval(e, var_name, xi); };
-                i = i + 1;
-            };
-            return sum * h / 3.0;
+    if (sym_antidv_has_fallback(antidv, var_name)) {
+        // Symbolic failed somewhere — fall back to Simpson's rule
+        var n: int = 1000;
+        var h: float = (b - a) / float(n);
+        var sum: float = sym_eval(e, var_name, a) + sym_eval(e, var_name, b);
+        var i: int = 1;
+        while (i < n) {
+            var xi: float = a + float(i) * h;
+            if (i % 2 == 0) { sum = sum + 2.0 * sym_eval(e, var_name, xi); }
+            else { sum = sum + 4.0 * sym_eval(e, var_name, xi); };
+            i = i + 1;
         };
+        return sum * h / 3.0;
     };
     // Symbolic succeeded — F(b) - F(a)
     return sym_eval(antidv, var_name, b) - sym_eval(antidv, var_name, a);
@@ -1360,15 +1418,17 @@ function sym_integral(e: Expr, var_name: str, a: float, b: float) -> float {
 // DEFINITE LIMITS NTEGRATION (SYMBOLIC + NUMERICAL)
 // falls back to numerical if symbolic fails
 // =============================================
-function sym_has_div(e: Expr) -> bool {
+local function sym_has_div(e: Expr) -> bool {
     if (e.kind == DIV) { return true; };
+    // a negative power is a division in disguise: x^-1 = 1/x
+    if (e.kind == POW && e.right.kind == NUM && e.right.value < 0.0) { return true; };
     if (e.kind == NUM || e.kind == VAR) { return false; };
     if (e.kind == ADD || e.kind == SUB || e.kind == MUL || e.kind == POW) {
         return sym_has_div(e.left) || sym_has_div(e.right);
     };
     return sym_has_div(e.left);
 };
-function sym_lhopital(orig: Expr, lh_num: Expr, lh_den: Expr, var_name: str, point: float, iter: int) -> float {
+local function sym_lhopital(orig: Expr, lh_num: Expr, lh_den: Expr, var_name: str, point: float, iter: int) -> float {
     if (iter >= 5) {
         c_print_err("###WARNING (mocha-SymCha): L'Hopital exhausted after 5 iterations, falling back to numerical.");
         return sym_limit_numerical(orig, var_name, point);
@@ -1385,14 +1445,34 @@ function sym_lhopital(orig: Expr, lh_num: Expr, lh_den: Expr, var_name: str, poi
     if (ldv != 0.0) {
         return lnv / ldv;
     };
+    // denominator is 0 but the numerator is not: that is a pole (k/0), not 0/0
+    if (lnv != 0.0) {
+        return sym_limit_numerical(orig, var_name, point);
+    };
     return sym_lhopital(orig, dn, dd, var_name, point, iter + 1);
+};
+
+local function sym_eval_at_limit(e: Expr, var_name: str, point: float) -> float {
+    // ln(0) is -infinity: use a huge negative stand-in so the 0*infinity check still works
+    if (e.kind == LN) {
+        if (sym_eval(e.left, var_name, point) == 0.0) { return -1000000000000.0; };
+    };
+    return sym_eval(e, var_name, point);
 };
 
 function sym_limit(e: Expr, var_name: str, point: float) -> float {
 
-    // ── Case 1: Not DIV or MUL — safe direct eval ──
+    // ── Case 1: Not DIV or MUL — direct eval, unless a division is hiding inside ──
     if (e.kind != DIV && e.kind != MUL) {
+        if (sym_has_div(e)) {
+            return sym_limit_numerical(e, var_name, point);
+        };
         return sym_eval(e, var_name, point);
+    };
+
+    // ── Division hiding inside a DIV or MUL — exact eval would hit it ──
+    if (sym_has_div(e.left) || sym_has_div(e.right)) {
+        return sym_limit_numerical(e, var_name, point);
     };
 
     // ── Case 2: DIV ──
@@ -1416,8 +1496,8 @@ function sym_limit(e: Expr, var_name: str, point: float) -> float {
 
     // ── Case 3: MUL — check for 0*∞ ──
     if (e.kind == MUL) {
-        var ml: float = sym_eval(e.left, var_name, point);
-        var mr: float = sym_eval(e.right, var_name, point);
+        var ml: float = sym_eval_at_limit(e.left, var_name, point);
+        var mr: float = sym_eval_at_limit(e.right, var_name, point);
 
         // both nonzero — safe
         if (ml != 0.0 && mr != 0.0) {
@@ -1465,7 +1545,8 @@ function sym_limit_numerical(e: Expr, var_name: str, point: float) -> float {
 
         // denominator still zero at offset — pole is wide, limit likely DNE
         if (den_left == 0.0 || den_right == 0.0) {
-            c_print_err("MochaLibWarn (mocha-sym): pole detected, limit may not exist. Returning numerical best-effort.");
+            c_print_err("MochaLibError (mocha-SymCha): denominator is zero right next to the limit point, cannot estimate the limit.");
+            c_exit(2);
         };
 
         var lv: float = sym_eval(e.left, var_name, point - h) / den_left;
@@ -1492,7 +1573,7 @@ function sym_limit_numerical(e: Expr, var_name: str, point: float) -> float {
 // =============================================
 // SERIES EXPANSION
 // =============================================
-function sym_taylor_step(current: Expr, var_name: str, point: float, i: int, terms: int, factorial: float, result: Expr) -> Expr {
+local function sym_taylor_step(current: Expr, var_name: str, point: float, i: int, terms: int, factorial: float, result: Expr) -> Expr {
     if (i >= terms) { return result; };
     var fact: float = factorial;
     if (i > 0) { fact = factorial * float(i); };
@@ -1549,6 +1630,10 @@ function sym_solve(e: Expr, var_name: str, initial: float) -> float {
 // =============================================
 
 function sym_lagrange(xs: float[], ys: float[], n: int, var_name: str) -> Expr {
+    if (n > xs.length || n > ys.length) {
+        c_print_err("MochaLibError (mocha-SymCha): sym_lagrange was given n larger than the xs or ys array.");
+        c_exit(2);
+    };
     var result: Expr = num(0.0);
     var i: int = 0;
     while (i < n) {
@@ -1582,6 +1667,10 @@ function sym_lagrange(xs: float[], ys: float[], n: int, var_name: str) -> Expr {
 // =============================================
 
 function sym_fourier(e: Expr, var_name: str, l: float, terms: int) -> Expr {
+    if (l <= 0.0) {
+        c_print_err("MochaLibError (mocha-SymCha): sym_fourier needs a half-period l greater than 0.");
+        c_exit(2);
+    };
     var pi: float = 3.14159265358979;
     // a0 = (1/l) * ∫f(x)dx on [-l, l]
     var a0: float = sym_integral(e, var_name, 0.0 - l, l) / l;
@@ -1618,7 +1707,7 @@ function sym_fourier(e: Expr, var_name: str, l: float, terms: int) -> Expr {
 // For functions analytic at 0, reduces to Taylor
 // =============================================
 
-function detect_pole_order(e: Expr, var_name: str) -> int {
+local function detect_pole_order(e: Expr, var_name: str) -> int {
     // DIV case: f(x) / x^n or f(x) / x
     if (e.kind == DIV) {
         // denominator is x
@@ -1628,7 +1717,8 @@ function detect_pole_order(e: Expr, var_name: str) -> int {
         // denominator is x^n
         if (e.right.kind == POW) {
             if (e.right.left.kind == VAR && e.right.left.name == var_name) {
-                if (e.right.right.kind == NUM) {
+                // only whole exponents of 1 or more are real poles of the form f/x^n
+                if (e.right.right.kind == NUM && e.right.right.value >= 1.0 && e.right.right.value == float(int(e.right.right.value))) {
                     return int(e.right.right.value);
                 };
             };
@@ -1666,7 +1756,7 @@ function sym_laurent(e: Expr, var_name: str, terms: int) -> Expr {
 // =============================================
 
 // Evaluate Chebyshev polynomial Tn(x) numerically
-function cheby_T(n: int, x: float) -> float {
+local function cheby_T(n: int, x: float) -> float {
     if (n == 0) { return 1.0; };
     if (n == 1) { return x; };
     var t_prev: float = 1.0;
@@ -1682,7 +1772,7 @@ function cheby_T(n: int, x: float) -> float {
 };
 
 // Build Chebyshev polynomial Tn(x) as Expr
-function cheby_T_step(t_prev: Expr, t_curr: Expr, i: int, n: int, var_name: str) -> Expr {
+local function cheby_T_step(t_prev: Expr, t_curr: Expr, i: int, n: int, var_name: str) -> Expr {
     if (i > n) { return t_curr; };
     // T_n(x) = 2x*T_{n-1}(x) - T_{n-2}(x)
     var t_next: Expr = sym_simplify_full(sub(
@@ -1692,14 +1782,14 @@ function cheby_T_step(t_prev: Expr, t_curr: Expr, i: int, n: int, var_name: str)
     return cheby_T_step(t_curr, t_next, i + 1, n, var_name);
 };
 
-function cheby_T_expr(n: int, var_name: str) -> Expr {
+local function cheby_T_expr(n: int, var_name: str) -> Expr {
     if (n == 0) { return num(1.0); };
     if (n == 1) { return var_e(var_name); };
     return cheby_T_step(num(1.0), var_e(var_name), 2, n, var_name);
 };
 
 // Compute Chebyshev coefficients numerically using N sample points
-function cheby_coeff(e: Expr, var_name: str, n: int, num_points: int) -> float {
+local function cheby_coeff(e: Expr, var_name: str, n: int, num_points: int) -> float {
     // Use Chebyshev nodes: xk = cos((2k+1)π / 2N)
     var pi: float = 3.14159265358979;
     var sum: float = 0.0;

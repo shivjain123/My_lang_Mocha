@@ -153,14 +153,29 @@ def ensure_zig():
     tmp = tempfile.mkdtemp()
     try:
         archive = os.path.join(tmp, "zig_archive")
-        urllib.request.urlretrieve(url, archive)
+        with urllib.request.urlopen(url, timeout=30) as resp, open(archive, "wb") as f:
+            total = int(resp.headers.get("Content-Length") or 0)
+            done = 0
+            while True:
+                chunk = resp.read(1024 * 256)
+                if not chunk:
+                    break
+                f.write(chunk)
+                done += len(chunk)
+                if total:
+                    print(f"\r     {done * 100 // total}% ({done // (1024 * 1024)} MB)", end="", flush=True)
+            if total:
+                print("", flush=True)
         out = os.path.join(tmp, "out")
         if url.endswith(".zip"):
             with zipfile.ZipFile(archive) as z:
                 z.extractall(out)
         else:
             with tarfile.open(archive, "r:xz") as t:
-                t.extractall(out)
+                if hasattr(tarfile, "data_filter"):
+                    t.extractall(out, filter="data")
+                else:
+                    t.extractall(out)
         zig_name = os.path.basename(ZIG_PATH)
         root = next((d for d, _, files in os.walk(out) if zig_name in files), None)
         if root is None:
@@ -172,9 +187,13 @@ def ensure_zig():
         if lib_src is None:
             print("  ❌ Downloaded archive did not contain Zig's lib folder.")
             return False
+        lib_tmp = zig_lib_dir + ".tmp"
+        if os.path.isdir(lib_tmp):
+            shutil.rmtree(lib_tmp)
+        shutil.copytree(lib_src, lib_tmp)
         if os.path.isdir(zig_lib_dir):
             shutil.rmtree(zig_lib_dir)
-        shutil.copytree(lib_src, zig_lib_dir)
+        os.replace(lib_tmp, zig_lib_dir)
         if not IS_WINDOWS:
             os.chmod(ZIG_PATH, 0o755)
         print("  ✅ Zig installed", flush=True)

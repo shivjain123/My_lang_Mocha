@@ -1,6 +1,6 @@
 {
   "comments": {
-    "lineComment": "//",
+    "lineComment": { "comment": "//" },
     "blockComment": ["\"\"\"", "\"\"\""]
   },
   "brackets": [
@@ -12,15 +12,13 @@
     { "open": "{", "close": "}" },
     { "open": "[", "close": "]" },
     { "open": "(", "close": ")" },
-    { "open": "<", "close": ">", "notIn": ["string", "comment"] },
     { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
-    { "open": "\"\"\"", "close": "\"\"\"" }
+    { "open": "\"\"\"", "close": "\"\"\"", "notIn": ["comment"] }
   ],
   "surroundingPairs": [
     ["{", "}"],
     ["[", "]"],
     ["(", ")"],
-    ["<", ">"],
     ["\"", "\""]
   ],
   "indentationRules": {

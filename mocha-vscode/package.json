@@ -2,7 +2,7 @@
   "name": "mocha-language",
   "displayName": "Mocha Language",
   "description": "Syntax highlighting and language support for the Mocha programming language (.mch)",
-  "version": "1.2.1",
+  "version": "1.8.0",
   "publisher": "shiv-jain",
   "activationEvents": [
     "onLanguage:mocha"
@@ -18,7 +18,7 @@
     "url": "https://github.com/shivjain123/My_lang_Mocha"
   },
   "engines": {
-    "vscode": "^1.70.0"
+    "vscode": "^1.91.0"
   },
   "categories": [
     "Programming Languages"

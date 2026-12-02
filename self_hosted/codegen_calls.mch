@@ -351,7 +351,7 @@ extend CodeGen {
         var class_name: str = this.inferClassName(obj_type);
         var mangled:    str = class_name + "_" + member;
         var ret_type: str = this.getReturnType(mangled, node); this.keep.push(ret_type);
-        var args: str[] = this.collectArgs(node);
+        var args: str[] = this.completeArgs(mangled, node);
         var arg_str: str = obj_type + " " + obj_reg;
         var i: int = 0;
         while (i < args.length) {
@@ -524,11 +524,66 @@ extend CodeGen {
         return this.exprResult("void", "void");
     };
 
+    function genPrimExtCall(obj_reg: str, obj_type: str, prim_t: str, member: str, node: ASTNode) -> str {
+        var pe_key: str = "mocha_ext_" + prim_t + "_" + member;
+        if (this.method_return_types.has(pe_key) == false) {
+            mocha_error("MochaCodeGenError", "Cannot call method '" + member + "' on type '" + prim_t + "'");
+            return this.exprResult("void", "void");
+        };
+        var pe_ret: str = this.method_return_types.get(pe_key); this.keep.push(pe_ret);
+        var pe_c: str = pe_key;
+        if (this.ext_native_names.has(pe_key)) {
+            pe_c = this.ext_native_names.get(pe_key); this.keep.push(pe_c);
+        };
+        var pe_args: str[] = this.collectArgs(node);
+        var pe_str: str = obj_type + " " + obj_reg;
+        var pe_i: int = 0;
+        while (pe_i < pe_args.length) {
+            pe_str = pe_str + ", " + this.exprType(pe_args[pe_i]) + " " + this.exprReg(pe_args[pe_i]);
+            pe_i = pe_i + 1;
+        };
+        if (pe_ret == "void") {
+            this.emit("  call void @" + pe_c + "(" + pe_str + ")");
+            return this.exprResult("void", "void");
+        };
+        var pe_tmp: str = this.freshTemp();
+        this.emit("  " + pe_tmp + " = call " + pe_ret + " @" + pe_c + "(" + pe_str + ")");
+        return this.exprResult(pe_tmp, pe_ret);
+    };
+
+    function genLibFuncCall(lkey: str, node: ASTNode) -> str {
+        var lq_enc: str = this.lib_functions.get(lkey); this.keep.push(lq_enc);
+        var lq_cname: str = this.fieldName(lq_enc);
+        var lq_ret:   str = this.fieldType(lq_enc);
+        var lq_args:  str[] = this.collectArgs(node);
+        var lq_str:   str = "";
+        var lq_i: int = 0;
+        while (lq_i < lq_args.length) {
+            if (lq_i > 0) { lq_str = lq_str + ", "; };
+            lq_str = lq_str + this.exprType(lq_args[lq_i]) + " " + this.exprReg(lq_args[lq_i]);
+            lq_i = lq_i + 1;
+        };
+        if (lq_ret == "void") {
+            this.emit("  call void @" + lq_cname + "(" + lq_str + ")");
+            return this.exprResult("void", "void");
+        };
+        var lq_tmp: str = this.freshTemp();
+        this.emit("  " + lq_tmp + " = call " + lq_ret + " @" + lq_cname + "(" + lq_str + ")");
+        return this.exprResult(lq_tmp, lq_ret);
+    };
+
     function genMemberCall(node: ASTNode) -> str {
         var obj:    ASTNode = node.left.left;
         var member: str     = node.left.value;
 
         // Evaluate object
+        if (obj.kind == "Identifier") {
+            if (this.hasLocal(obj.value) == false) {
+                var al_key: str = obj.value + "." + member;
+                this.keep.push(al_key);
+                if (this.lib_functions.has(al_key)) { return this.genLibFuncCall(al_key, node); };
+            };
+        };
         var obj_result: str = this.genExpr(obj);
         var obj_reg:    str = this.exprReg(obj_result);
         var obj_type:   str = this.exprType(obj_result);
@@ -623,6 +678,15 @@ extend CodeGen {
             return this.genStructMethodCall(obj_reg, obj_type, member, node);
         };
 
+        // Primitive extension methods (float / int / vast receivers, e.g. from libs)
+        var prim_t: str = "";
+        if (obj_type == "double") { prim_t = "float"; };
+        if (obj_type == "i32")    { prim_t = "int"; };
+        if (obj_type == "i64")    { prim_t = "vast"; };
+        if (prim_t != "") {
+            return this.genPrimExtCall(obj_reg, obj_type, prim_t, member, node);
+        };
+
         // User class methods
         if (obj_type.length >= 8) {
             if (obj_type.substring(0, 6) == "%struct") {
@@ -637,6 +701,86 @@ extend CodeGen {
     // --------------------------------------------------------
     // genPrint
     // --------------------------------------------------------
+
+    function stripBrackets(t: str) -> str {
+        var sbk_out: str = "";
+        var sbk_i: int = 0;
+        while (sbk_i < t.length) {
+            var sbk_c: str = t.charAt(sbk_i);
+            if (sbk_c != "[" && sbk_c != "]") { sbk_out = sbk_out + sbk_c; };
+            sbk_i = sbk_i + 1;
+        };
+        this.keep.push(sbk_out);
+        return sbk_out;
+    };
+
+    function baseKindCode(base: str) -> int {
+        if (base == "int")   { return 0; };
+        if (base == "str")   { return 1; };
+        if (base == "float") { return 2; };
+        if (base == "bool")  { return 3; };
+        if (base == "vast")  { return 4; };
+        return -1;
+    };
+
+    function printArrayKind(t: str) -> int {
+        var pak_k: int = this.baseKindCode(this.stripBrackets(t));
+        if (pak_k < 0) { return 0; };
+        return pak_k;
+    };
+
+    function printTupleKinds(t: str) -> str {
+        if (t.length < 3) { return "-1"; };
+        if (t.charAt(0) != "(") { return "-1"; };
+        var ptk_inner: str = this.mchiTrim(t.substring(1, t.length - 2));
+        this.keep.push(ptk_inner);
+        var ptk_last: int = -1;
+        var ptk_i: int = 0;
+        while (ptk_i < ptk_inner.length) {
+            if (ptk_inner.charAt(ptk_i) == ",") { ptk_last = ptk_i; };
+            ptk_i = ptk_i + 1;
+        };
+        var ptk_elem: str = ptk_inner;
+        if (ptk_last >= 0) {
+            var ptk_tail: str = this.mchiTrim(ptk_inner.substring(ptk_last + 1, ptk_inner.length - 1));
+            var ptk_digits: bool = ptk_tail.length > 0;
+            var ptk_d: int = 0;
+            while (ptk_d < ptk_tail.length) {
+                var ptk_ch: str = ptk_tail.charAt(ptk_d);
+                if (ptk_ch < "0" || ptk_ch > "9") { ptk_digits = false; };
+                ptk_d = ptk_d + 1;
+            };
+            if (ptk_digits == false) { return "-1"; };
+            ptk_elem = this.mchiTrim(ptk_inner.substring(0, ptk_last - 1));
+        };
+        this.keep.push(ptk_elem);
+        var ptk_kind: int = this.baseKindCode(this.stripBrackets(ptk_elem));
+        var ptk_code: int = 15;
+        if (ptk_kind >= 0) {
+            ptk_code = ptk_kind;
+            var ptk_n: int = ptk_elem.length;
+            if (ptk_n >= 4) {
+                if (ptk_elem.substring(ptk_n - 4, ptk_n - 1) == "[][]") { ptk_code = 10 + ptk_kind; };
+            };
+            if (ptk_code == ptk_kind && ptk_n >= 2) {
+                if (ptk_elem.substring(ptk_n - 2, ptk_n - 1) == "[]") { ptk_code = 5 + ptk_kind; };
+            };
+        };
+        var ptk_tab: str[] = ["0", "1229782938247303441", "2459565876494606882", "3689348814741910323", "4919131752989213764", "6148914691236517205", "7378697629483820646", "8608480567731124087", "-8608480567731124088", "-7378697629483820647", "-6148914691236517206", "-4919131752989213765", "-3689348814741910324", "-2459565876494606883", "-1229782938247303442", "-1"];
+        var ptk_res: str = ptk_tab[ptk_code];
+        this.keep.push(ptk_res);
+        return ptk_res;
+    };
+
+    function printArgMochaType(n: ASTNode) -> str {
+        var pam_t: str = "";
+        if (n.kind == "Identifier") {
+            if (this.hasLocal(n.value)) { pam_t = this.getLocalMochaType(n.value); };
+        };
+        if (pam_t == "") { pam_t = this.inferMochaType(n); };
+        this.keep.push(pam_t);
+        return pam_t;
+    };
 
     function genPrint(node: ASTNode) -> str {
         var new_line: int = 0;
@@ -657,6 +801,7 @@ extend CodeGen {
         };
 
         if (positional.length == 0) {
+            if (new_line == 1) { this.emit("  call void @mocha_print_str(i8* null, i8 1)"); };
             return this.exprResult("void", "void");
         };
 
@@ -666,11 +811,35 @@ extend CodeGen {
             var nl: int = 0;
             if (is_last) { nl = new_line; };
 
+            var pd_node: ASTNode = positional[j];
+            if (pd_node.kind == "IndexAccess") {
+                if (pd_node.left.kind == "Identifier") {
+                    if (this.hasLocal(pd_node.left.value)) {
+                        if (this.getLocalMochaType(pd_node.left.value) == "dict") {
+                            var pd_dict: str = this.exprReg(this.genExpr(pd_node.left));
+                            var pd_key:  str = this.exprReg(this.genExpr(pd_node.right));
+                            this.emit("  call void @mocha_dict_print_value(%MochaDict* " + pd_dict + ", i8* " + pd_key + ", i8 " + str(nl) + ")");
+                            j = j + 1;
+                            continue;
+                        };
+                    };
+                };
+            };
             var val_result: str = this.genExpr(positional[j]);
             var val_reg:    str = this.exprReg(val_result);
             var val_type:   str = this.exprType(val_result);
 
-            if (val_type == "i8*") {
+            if (val_type == "%MochaDict*") {
+                this.emit("  call void @mocha_dict_print(%MochaDict* " + val_reg + ", i8 " + str(nl) + ")");
+            } else if (val_type == "%struct.MochaComplex*") {
+                this.emit("  call void @mocha_print_complex(%struct.MochaComplex* " + val_reg + ", i8 " + str(nl) + ")");
+            } else if (val_type == "%MochaArray2D*") {
+                this.emit("  call void @mocha_array2d_print(%MochaArray2D* " + val_reg + ", i32 " + str(this.printArrayKind(this.printArgMochaType(positional[j]))) + ", i8 " + str(nl) + ")");
+            } else if (val_type == "%MochaArray*") {
+                this.emit("  call void @mocha_array_print(%MochaArray* " + val_reg + ", i32 " + str(this.printArrayKind(this.printArgMochaType(positional[j]))) + ", i8 " + str(nl) + ")");
+            } else if (val_type == "%MochaTuple*") {
+                this.emit("  call void @mocha_tuple_print(%MochaTuple* " + val_reg + ", i64 " + this.printTupleKinds(this.printArgMochaType(positional[j])) + ", i8 " + str(nl) + ")");
+            } else if (val_type == "i8*") {
                 this.emit("  call void @mocha_print_str(i8* " + val_reg + ", i8 " + str(nl) + ")");
             } else if (val_type == "double") {
                 this.emit("  call void @mocha_print_float(double " + val_reg + ", i8 " + str(nl) + ")");
@@ -925,7 +1094,7 @@ extend CodeGen {
             };
 
             if (has_ctor) {
-                var ctor_args: str[] = this.collectArgs(node);
+                var ctor_args: str[] = this.completeArgs(func_name + "_constructor", node);
                 var ctor_arg_str: str = struct_ptr_type + " " + obj;
                 var ai: int = 0;
                 while (ai < ctor_args.length) {
@@ -961,7 +1130,12 @@ extend CodeGen {
         };
 
         // Normal function call
-        var nargs: str[] = this.collectArgs(node);
+        var nkey: str = func_name;
+        if (this.param_table.has(nkey) == false) {
+            if (this.current_class != "") { nkey = this.current_class + "_" + func_name; };
+        };
+        this.keep.push(nkey);
+        var nargs: str[] = this.completeArgs(nkey, node);
         var narg_str: str = "";
         var ni: int = 0;
         while (ni < nargs.length) {

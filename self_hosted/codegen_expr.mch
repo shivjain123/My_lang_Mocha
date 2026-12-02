@@ -90,6 +90,8 @@ extend CodeGen {
             case "ListComprehension": return this.genListComprehension(node);
             case "DictLiteral":    return this.genDictLiteral(node);
             case "SetLiteral":     return this.genSetLiteral(node);
+            case "LibQualifiedCall":      return this.genLibQualifiedCall(node);
+            case "QualifiedMethodCall":   return this.genQualifiedMethodCall(node);
             default:
                 mocha_error("MochaCodeGenError", "Unknown expression kind: " + node.kind);
                 return this.exprResult("%t0", "i32");
@@ -201,6 +203,22 @@ extend CodeGen {
             return this.exprResult(tmp, llvm_t);
         };
 
+        // imported library constants
+        if (this.lib_consts.has(node.value)) {
+            var lcn_enc: str = this.lib_consts.get(node.value); this.keep.push(lcn_enc);
+            var lcn_val: str = this.fieldName(lcn_enc);
+            var lcn_typ: str = this.fieldType(lcn_enc);
+            if (lcn_typ == "double") {
+                this.emit("  " + tmp + " = fadd double 0.0, " + lcn_val);
+            } else if (lcn_typ == "i64") {
+                this.emit("  " + tmp + " = add i64 0, " + lcn_val);
+            } else if (lcn_typ == "i8") {
+                this.emit("  " + tmp + " = add i8 0, " + lcn_val);
+            } else {
+                this.emit("  " + tmp + " = add i32 0, " + lcn_val);
+            };
+            return this.exprResult(tmp, lcn_typ);
+        };
         mocha_error("MochaCodeGenError", "Undeclared variable: '" + node.value + "'");
         return this.exprResult(tmp, "i32");
     };
@@ -509,10 +527,42 @@ extend CodeGen {
             this.emit("  " + tmp + " = add i32 " + reg + ", " + str(delta));
         };
 
-        // store back
+        // store back: variable
         if (target.kind == "Identifier") {
             var ptr: str = this.getLocalPtr(target.value);
             this.emit("  store " + typ + " " + tmp + ", " + typ + "* " + ptr);
+        };
+
+        // store back: struct field
+        if (target.kind == "MemberAccess") {
+            var im_obj:  str = this.genExpr(target.left);
+            var im_reg:  str = this.exprReg(im_obj);
+            var im_type: str = this.exprType(im_obj);
+            if (im_type.length >= 8) {
+                if (im_type.substring(0, 6) == "%struct") {
+                    var im_class: str = this.inferClassName(im_type);
+                    var im_idx:   int = this.getFieldIndex(im_class, target.value);
+                    var im_ft:    str = this.getFieldLLVMType(im_class, target.value);
+                    if (im_idx >= 0) {
+                        var im_gep: str = this.freshTemp();
+                        this.emit("  " + im_gep + " = getelementptr %struct." + im_class + ", " + im_type + " " + im_reg + ", i32 0, i32 " + str(im_idx));
+                        this.emit("  store " + im_ft + " " + tmp + ", " + im_ft + "* " + im_gep);
+                    };
+                };
+            };
+        };
+
+        // store back: array element
+        if (target.kind == "IndexAccess") {
+            var ia_arr: str = this.genExpr(target.left);
+            var ia_idx: str = this.genExpr(target.right);
+            if (this.exprType(ia_arr) != "%MochaDict*") {
+                var ia_slot: str = this.allocaAtEntry(typ);
+                this.emit("  store " + typ + " " + tmp + ", " + typ + "* " + ia_slot);
+                var ia_cast: str = this.freshTemp();
+                this.emit("  " + ia_cast + " = bitcast " + typ + "* " + ia_slot + " to i8*");
+                this.emit("  call void @mocha_array_set(%MochaArray* " + this.exprReg(ia_arr) + ", i32 " + this.exprReg(ia_idx) + ", i8* " + ia_cast + ")");
+            };
         };
         return this.exprResult(tmp, typ);
     };
@@ -1599,6 +1649,193 @@ extend CodeGen {
         return this.exprResult("void", "void");
     };
 
+    function libParamTypes(cname: str) -> str[] {
+        var lp_out: str[] = [];
+        var lp_key: str = "@" + cname + "(";
+        var lp_i: int = 0;
+        while (lp_i < this.extra_declares.length) {
+            var lp_d: str = this.extra_declares[lp_i];
+            if (lp_d.contains(lp_key)) {
+                var lp_p: int = 0;
+                while (lp_p < lp_d.length) {
+                    if (lp_d.charAt(lp_p) == "(") { break; };
+                    lp_p = lp_p + 1;
+                };
+                if (lp_p + 1 <= lp_d.length - 2) {
+                    var lp_parts: str[] = splitComma(lp_d.substring(lp_p + 1, lp_d.length - 2));
+                    var lp_j: int = 0;
+                    while (lp_j < lp_parts.length) {
+                        var lp_t: str = lp_parts[lp_j];
+                        while (lp_t.length > 1 && lp_t.charAt(0) == " ") { lp_t = lp_t.substring(1, lp_t.length - 1); };
+                        lp_out.push(lp_t);
+                        lp_j = lp_j + 1;
+                    };
+                };
+                return lp_out;
+            };
+            lp_i = lp_i + 1;
+        };
+        return lp_out;
+    };
+
+    function genLibQualifiedCall(node: ASTNode) -> str {
+        var lq_method: str = node.value;
+        if (this.lib_functions.has(lq_method) == false) {
+            mocha_error("MochaCodeGenError", "'" + lq_method + "' not found in lib '" + node.extra + "'");
+            return this.exprResult("void", "void");
+        };
+        var lq_enc: str = this.lib_functions.get(lq_method); this.keep.push(lq_enc);
+        var lq_cname: str = this.fieldName(lq_enc);
+        var lq_ret:   str = this.fieldType(lq_enc);
+        var lq_ptypes: str[] = this.libParamTypes(lq_cname);
+        var lq_args: str[] = this.collectArgs(node);
+        var lq_str: str = "";
+        var lq_i: int = 0;
+        while (lq_i < lq_args.length) {
+            var lq_reg: str = this.exprReg(lq_args[lq_i]);
+            var lq_typ: str = this.exprType(lq_args[lq_i]);
+            if (lq_i < lq_ptypes.length) {
+                if (lq_ptypes[lq_i] == "double" && lq_typ == "i32") {
+                    var lq_cast: str = this.freshTemp();
+                    this.emit("  " + lq_cast + " = sitofp i32 " + lq_reg + " to double");
+                    lq_reg = lq_cast;
+                };
+                if (lq_i > 0) { lq_str = lq_str + ", "; };
+                lq_str = lq_str + lq_ptypes[lq_i] + " " + lq_reg;
+            } else {
+                if (lq_i > 0) { lq_str = lq_str + ", "; };
+                lq_str = lq_str + lq_typ + " " + lq_reg;
+            };
+            lq_i = lq_i + 1;
+        };
+        if (lq_ret == "void") {
+            this.emit("  call void @" + lq_cname + "(" + lq_str + ")");
+            return this.exprResult("void", "void");
+        };
+        var lq_tmp: str = this.freshTemp();
+        this.emit("  " + lq_tmp + " = call " + lq_ret + " @" + lq_cname + "(" + lq_str + ")");
+        return this.exprResult(lq_tmp, lq_ret);
+    };
+
+    function findMethodOwner(class_name: str, member: str, depth: int) -> str {
+        if (depth > 16) { return ""; };
+        if (this.method_return_types.has(class_name + "_" + member)) { return class_name; };
+        if (this.class_node_index.has(class_name) == false) { return ""; };
+        var fmo_s: str = this.class_node_index.get(class_name); this.keep.push(fmo_s);
+        var fmo_node: ASTNode = this.class_node_list[fmo_s.toInt()];
+        var fmo_i: int = 0;
+        while (fmo_i < fmo_node.children.length) {
+            var fmo_owner: str = this.findMethodOwner(fmo_node.children[fmo_i].value, member, depth + 1);
+            if (fmo_owner != "") { return fmo_owner; };
+            fmo_i = fmo_i + 1;
+        };
+        return "";
+    };
+
+    function countClassFields(class_name: str) -> int {
+        if (this.class_fields.has(class_name) == false) { return 0; };
+        var cc_enc: str = this.class_fields.get(class_name); this.keep.push(cc_enc);
+        if (cc_enc == "") { return 0; };
+        var cc_l: str[] = splitComma(cc_enc);
+        return cc_l.length;
+    };
+
+    function parentFieldStart(class_name: str, target: str, depth: int) -> int {
+        if (class_name == target) { return 0; };
+        if (depth > 16) { return -1; };
+        if (this.class_node_index.has(class_name) == false) { return -1; };
+        var pf_s: str = this.class_node_index.get(class_name); this.keep.push(pf_s);
+        var pf_node: ASTNode = this.class_node_list[pf_s.toInt()];
+        var pf_off: int = 0;
+        var pf_i: int = 0;
+        while (pf_i < pf_node.children.length) {
+            var pf_pn: str = pf_node.children[pf_i].value;
+            var pf_sub: int = this.parentFieldStart(pf_pn, target, depth + 1);
+            if (pf_sub != -1) { return pf_off + pf_sub; };
+            pf_off = pf_off + this.countClassFields(pf_pn);
+            pf_i = pf_i + 1;
+        };
+        return -1;
+    };
+
+    function emitParentView(child_name: str, parent_name: str, self_reg: str) -> str {
+        var pv_start: int = this.parentFieldStart(child_name, parent_name, 0);
+        var pv_ftype: str = "";
+        if (this.class_fields.has(child_name)) {
+            var pv_enc: str = this.class_fields.get(child_name); this.keep.push(pv_enc);
+            if (pv_enc != "") {
+                var pv_fields: str[] = splitComma(pv_enc);
+                if (pv_start > 0 && pv_start < pv_fields.length) {
+                    pv_ftype = this.fieldType(pv_fields[pv_start]); this.keep.push(pv_ftype);
+                };
+            };
+        };
+        if (pv_ftype != "" && this.countClassFields(parent_name) > 0) {
+            var pv_gep: str = this.freshTemp();
+            this.emit("  " + pv_gep + " = getelementptr inbounds %struct." + child_name + ", %struct." + child_name + "* " + self_reg + ", i32 0, i32 " + str(pv_start));
+            var pv_cast: str = this.freshTemp();
+            this.emit("  " + pv_cast + " = bitcast " + pv_ftype + "* " + pv_gep + " to %struct." + parent_name + "*");
+            return pv_cast;
+        };
+        var pv_c2: str = this.freshTemp();
+        this.emit("  " + pv_c2 + " = bitcast %struct." + child_name + "* " + self_reg + " to %struct." + parent_name + "*");
+        return pv_c2;
+    };
+
+    function genQualifiedMethodCall(node: ASTNode) -> str {
+        var qm_obj:    str = node.extra;
+        var qm_parent: str = node.value;
+        var qm_method: str = node.type_str;
+        if (this.hasLocal(qm_obj) == false) {
+            mocha_error("MochaCodeGenError", "Unknown variable '" + qm_obj + "'");
+            return this.exprResult("void", "void");
+        };
+        var qm_ptr:  str = this.getLocalPtr(qm_obj);  this.keep.push(qm_ptr);
+        var qm_llvm: str = this.getLocalType(qm_obj); this.keep.push(qm_llvm);
+        var qm_reg:  str = this.freshTemp();
+        this.emit("  " + qm_reg + " = load " + qm_llvm + ", " + qm_llvm + "* " + qm_ptr);
+
+        var qm_owner: str = this.findMethodOwner(qm_parent, qm_method, 0);
+        if (qm_owner == "") { qm_owner = qm_parent; };
+        var qm_func: str = qm_owner + "_" + qm_method;
+        var qm_ret: str = "void";
+        if (this.method_return_types.has(qm_func)) {
+            qm_ret = this.method_return_types.get(qm_func); this.keep.push(qm_ret);
+        };
+
+        if (qm_llvm.length > 9) {
+            if (qm_llvm.substring(0, 7) == "%struct.") {
+                var qm_class: str = qm_llvm.substring(8, qm_llvm.length - 2);
+                if (qm_class != qm_owner) {
+                    var qm_ofields: str = "";
+                    if (this.class_fields.has(qm_owner)) {
+                        qm_ofields = this.class_fields.get(qm_owner); this.keep.push(qm_ofields);
+                    };
+                    if (qm_ofields != "") {
+                        qm_reg = this.emitParentView(qm_class, qm_owner, qm_reg);
+                        qm_llvm = "%struct." + qm_owner + "*";
+                        this.keep.push(qm_llvm);
+                    };
+                };
+            };
+        };
+
+        var qm_args: str[] = this.completeArgs(qm_func, node);
+        var qm_str: str = qm_llvm + " " + qm_reg;
+        var qm_i: int = 0;
+        while (qm_i < qm_args.length) {
+            qm_str = qm_str + ", " + this.exprType(qm_args[qm_i]) + " " + this.exprReg(qm_args[qm_i]);
+            qm_i = qm_i + 1;
+        };
+        if (qm_ret == "void") {
+            this.emit("  call void @" + qm_func + "(" + qm_str + ")");
+            return this.exprResult("void", "void");
+        };
+        var qm_tmp: str = this.freshTemp();
+        this.emit("  " + qm_tmp + " = call " + qm_ret + " @" + qm_func + "(" + qm_str + ")");
+        return this.exprResult(qm_tmp, qm_ret);
+    };
+
     function genListComprehension(node: ASTNode) -> str {
         // element types (the parser does not set them, so infer)
         var lc_iter_mt: str = this.inferMochaType(node.right);
@@ -1739,6 +1976,10 @@ extend CodeGen {
         // put the shadowed outer local back
         if (lc_had) {
             this.declareLocal(node.value, lc_old_p, lc_old_t, lc_old_m);
+        } else {
+            this.local_ptrs.remove(node.value);
+            this.local_types.remove(node.value);
+            this.local_mocha_types.remove(node.value);
         };
 
         var lc_final: str = this.freshTemp();
