@@ -2,6 +2,8 @@
    MochaMath v0.7 — Mocha Standard Math Library
    Save as: lib/mocha-math.mch
    Compile with: mocha libs math
+
+   License: Mocha License v1.0 (see LICENSE)
 """
 //FFI
 local function c_print_err(msg: str) -> null native mocha_print_stderr;

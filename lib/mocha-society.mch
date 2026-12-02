@@ -32,7 +32,7 @@ confidence interval is the Wald interval, which is poor for proportions near
 percentages for gallagher_index. The validate_* helpers are exported too.
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

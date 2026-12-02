@@ -18,7 +18,7 @@ explained_variance_ratio() is relative to the total variance of all components,
 and n_components_for_variance(0.95) tells you how many components reach that share.
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

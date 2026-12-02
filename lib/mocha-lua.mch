@@ -24,7 +24,7 @@ lua_call_failed (and lua_call_error for the message) to tell it from a real
 zero. The failure status belongs to the state and is updated by every call.
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

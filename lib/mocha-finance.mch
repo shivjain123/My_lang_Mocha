@@ -13,7 +13,7 @@
 //  10. Environmental Finance
 //
 // Part of the Mocha Scientific Library Ecosystem
-// License: Apache 2.0
+// License: Mocha License v1.0 (see LICENSE)
 
 // mocha-lib-deps: mocha-math, mocha-stats
 

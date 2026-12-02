@@ -1,0 +1,47 @@
+Mocha License v1.0
+
+Required Notice: Copyright 2026 Shiv Jain (https://github.com/shivjain123/My_lang_Mocha)
+
+"Mocha" means the compiler, runtime, libraries, tools and documentation in
+this repository. "Licensor" means Shiv Jain. "You" means any person or
+company using Mocha. "Product" means software you build with Mocha, including
+anything that contains the Mocha runtime.
+
+1. Grant. You may use, copy, modify and distribute Mocha, and build and
+   distribute Products, free of charge, subject to this license.
+
+2. Credit. Every copy of Mocha you distribute, modified or not, must include
+   this license and the Required Notice line above. Every Product must
+   credit "Built with Mocha by Shiv Jain (https://github.com/shivjain123/My_lang_Mocha)"
+   in its documentation or an about/credits screen. You may not claim that
+   you created Mocha or remove the Licensor's name from it.
+
+3. Royalty. If a Product earns more than USD 1,000,000 in gross revenue
+   (lifetime, per Product), you owe the Licensor 5% of the gross revenue
+   above that amount. Below the threshold you owe nothing. Revenue means
+   money received from sales, subscriptions, licensing, advertising or
+   services of the Product.
+
+4. Reporting. Once a Product passes the threshold, you must notify the
+   Licensor within 60 days and then report revenue and pay royalties every
+   quarter. The Licensor may request reasonable proof of revenue once a year.
+
+5. Not for sale. You may not sell Mocha itself, or a modified version of
+   it, as a standalone product. Charging for Products built with Mocha is
+   allowed, subject to section 3.
+
+6. Contributions. Code you submit to the Licensor's repository is licensed
+   to the Licensor permanently and irrevocably, with the right to
+   relicense it. The Licensor decides what is merged.
+
+7. Third-party software. Parts of Mocha come from other projects under their
+   own licenses (see THIRD_PARTY_LICENSES.md). Those licenses apply to those
+   parts. No royalty is charged on them.
+
+8. Violations. If you breach this license and do not fix it within 32 days
+   of written notice, your rights under it end immediately.
+
+9. No warranty. Mocha is provided "as is", without warranty of any kind. The
+   Licensor is not liable for any damages arising from its use.
+
+10. Governing law. This license is governed by the laws of India.

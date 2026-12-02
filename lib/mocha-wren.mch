@@ -24,7 +24,7 @@ defined with empty parentheses. Only some argument and return combinations
 exist (see the list of functions), not every one.
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

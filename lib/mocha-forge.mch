@@ -23,7 +23,7 @@ cosine is measured as 1 - similarity, and Svm RBF retries every partner when
 training stalls.
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

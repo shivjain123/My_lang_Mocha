@@ -11,6 +11,8 @@ Functions (all return new arrays and never change their inputs):
   blas_axpy(a, x, y)    — a * x + y, element by element
   blas_scale(a, x)      — a * x
   blas_matmul(a, b)     — matrix product of two float[][] (a.cols must equal b.rows)
+
+License: Mocha License v1.0 (see LICENSE)
 """
 
 // ---- raw BLAS entry points (Fortran: every argument is passed by pointer) ----

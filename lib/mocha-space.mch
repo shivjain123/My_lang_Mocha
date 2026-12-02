@@ -29,7 +29,7 @@ tt_to_utc use a fixed 69.184 s offset, valid from 2017-01-01 to about 2037;
 if a leap second is ever inserted, update TT_MINUS_UTC and the upper bound.
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

@@ -9,7 +9,7 @@ Section 5: Volcanology
 Section 6: Geochronology
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

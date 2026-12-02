@@ -67,7 +67,7 @@ Return types:
   ints where noted on each function.
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

@@ -30,7 +30,7 @@ with wind speed and direction. Colour-scheme methods on Heatmap, and
 asymmetric() on ErrorPlot, replace the default.
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

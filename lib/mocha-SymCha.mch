@@ -32,7 +32,7 @@ with a whole n of 1 or more and a single function on top (sin(x)/x works), but
 a sum on top such as (1+x)/x stops with a pole error.
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

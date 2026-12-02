@@ -4,6 +4,7 @@
   "description": "Syntax highlighting and language support for the Mocha programming language (.mch)",
   "version": "1.8.0",
   "publisher": "shiv-jain",
+  "license": "SEE LICENSE IN LICENSE",
   "activationEvents": [
     "onLanguage:mocha"
   ],

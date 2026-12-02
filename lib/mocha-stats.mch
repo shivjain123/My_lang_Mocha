@@ -17,7 +17,7 @@ classes is computed directly from the upper tail, not as 1 - cdf(), so very
 small tail probabilities stay accurate.
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

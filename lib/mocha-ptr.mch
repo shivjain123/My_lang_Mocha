@@ -10,6 +10,8 @@
      like ptr_of_float(make_array()).
    - The element type must match what the native code expects (float[] = double*,
      int[] = int32*, vast[] = int64*). Mocha cannot check that for you.
+
+   License: Mocha License v1.0 (see LICENSE)
 """
 
 function ptr_of_float(a: float[]) -> vast native mocha_ffi_ptr_of;

@@ -27,7 +27,7 @@ beyond 66 degrees latitude. Divisional chart functions return a sign index
 Jupiter aspect convention. Invalid input stops with a MochaLibError.
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

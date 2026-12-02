@@ -49,7 +49,7 @@ Misuse (empty search strings, bad padding, out-of-range indexes) stops with
 a MochaLibError (mocha-string).
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

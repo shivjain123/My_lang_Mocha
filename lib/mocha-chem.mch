@@ -20,7 +20,7 @@ real gases, so gas behaviour goes through van der Waals
 (van_der_waals_pressure, van_der_waals_molar_volume).
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

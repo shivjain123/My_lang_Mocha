@@ -34,7 +34,7 @@ Notes:
     it was measured with the other clock.
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

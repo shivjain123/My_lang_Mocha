@@ -26,7 +26,7 @@ BertClassifier and GruClassifier are binary (positive and negative texts)
 and use the Tokenizer from mocha-string.
 
 Part of the Mocha Scientific Library Ecosystem
-License: Apache 2.0
+License: Mocha License v1.0 (see LICENSE)
 
 """
 

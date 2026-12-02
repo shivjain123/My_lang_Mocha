@@ -28,7 +28,7 @@
     13. Genetics
 
     Part of Mocha Scientific Library Ecosystem
-    License: Apache 2.0
+    License: Mocha License v1.0 (see LICENSE)
 """
 
 //FFI Wrappers
