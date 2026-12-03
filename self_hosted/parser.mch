@@ -159,6 +159,8 @@ class Parser {
         return node;
     };
 
+    function make_node_at(kind: str, at: Token) -> ASTNode { var mn: ASTNode = ASTNode(); mn.kind = kind; mn.line = at.line; mn.col = at.col; return mn; };
+
     function parse_statement() -> ASTNode {
         match (this.current().type) {
             case TokenType.IMPORT:    return this.parse_import();
@@ -883,10 +885,10 @@ class Parser {
         return left;
     };
 
-    function make_binary(left: ASTNode, op_text: str, right: ASTNode) -> ASTNode {
-        var bin: ASTNode = this.make_node("BinaryOp");
+    function make_binary(left: ASTNode, op_tok: Token, right: ASTNode) -> ASTNode {
+        var bin: ASTNode = this.make_node_at("BinaryOp", op_tok);
         bin.left = left;
-        bin.value = op_text;
+        bin.value = op_tok.value;
         bin.right = right;
         return bin;
     };
@@ -896,7 +898,7 @@ class Parser {
         while (this.check(TokenType.OR)) {
             var op_tok: Token = this.advance();
             var right: ASTNode = this.parse_and();
-            left = this.make_binary(left, op_tok.value, right);
+            left = this.make_binary(left, op_tok, right);
         };
         return left;
     };
@@ -906,7 +908,7 @@ class Parser {
         while (this.check(TokenType.AND)) {
             var op_tok: Token = this.advance();
             var right: ASTNode = this.parse_bit_or();
-            left = this.make_binary(left, op_tok.value, right);
+            left = this.make_binary(left, op_tok, right);
         };
         return left;
     };
@@ -916,7 +918,7 @@ class Parser {
         while (this.check(TokenType.BIT_OR)) {
             var op_tok: Token = this.advance();
             var right: ASTNode = this.parse_bit_xor();
-            left = this.make_binary(left, op_tok.value, right);
+            left = this.make_binary(left, op_tok, right);
         };
         return left;
     };
@@ -926,7 +928,7 @@ class Parser {
         while (this.check(TokenType.BIT_XOR)) {
             var op_tok: Token = this.advance();
             var right: ASTNode = this.parse_bit_and();
-            left = this.make_binary(left, op_tok.value, right);
+            left = this.make_binary(left, op_tok, right);
         };
         return left;
     };
@@ -936,7 +938,7 @@ class Parser {
         while (this.check(TokenType.BIT_AND)) {
             var op_tok: Token = this.advance();
             var right: ASTNode = this.parse_equality();
-            left = this.make_binary(left, op_tok.value, right);
+            left = this.make_binary(left, op_tok, right);
         };
         return left;
     };
@@ -946,7 +948,7 @@ class Parser {
         while (this.check(TokenType.EQ) || this.check(TokenType.NEQ)) {
             var op_tok: Token = this.advance();
             var right: ASTNode = this.parse_comparison();
-            left = this.make_binary(left, op_tok.value, right);
+            left = this.make_binary(left, op_tok, right);
         };
         return left;
     };
@@ -957,7 +959,7 @@ class Parser {
             this.check(TokenType.LTE) || this.check(TokenType.GTE)) {
             var op_tok: Token = this.advance();
             var right: ASTNode = this.parse_shift();
-            left = this.make_binary(left, op_tok.value, right);
+            left = this.make_binary(left, op_tok, right);
         };
         return left;
     };
@@ -967,7 +969,7 @@ class Parser {
         while (this.check(TokenType.BIT_SHL) || this.check(TokenType.BIT_SHR)) {
             var op_tok: Token = this.advance();
             var right: ASTNode = this.parse_addition();
-            left = this.make_binary(left, op_tok.value, right);
+            left = this.make_binary(left, op_tok, right);
         };
         return left;
     };
@@ -977,7 +979,7 @@ class Parser {
         while (this.check(TokenType.PLUS) || this.check(TokenType.MINUS)) {
             var op_tok: Token = this.advance();
             var right: ASTNode = this.parse_multiplication();
-            left = this.make_binary(left, op_tok.value, right);
+            left = this.make_binary(left, op_tok, right);
         };
         return left;
     };
@@ -988,7 +990,7 @@ class Parser {
             this.check(TokenType.PERCENT)) {
             var op_tok: Token = this.advance();
             var right: ASTNode = this.parse_unary();
-            left = this.make_binary(left, op_tok.value, right);
+            left = this.make_binary(left, op_tok, right);
         };
         return left;
     };
@@ -996,35 +998,35 @@ class Parser {
     function parse_unary() -> ASTNode {
         if (this.check(TokenType.NOT)) {
             var op_tok: Token = this.advance();
-            var node: ASTNode = this.make_node("UnaryOp");
+            var node: ASTNode = this.make_node_at("UnaryOp", op_tok);
             node.value = op_tok.value;
             node.right = this.parse_unary();
             return node;
         };
         if (this.check(TokenType.MINUS)) {
             var op_tok2: Token = this.advance();
-            var node2: ASTNode = this.make_node("UnaryOp");
+            var node2: ASTNode = this.make_node_at("UnaryOp", op_tok2);
             node2.value = "-";
             node2.right = this.parse_unary();
             return node2;
         };
         if (this.check(TokenType.BIT_NOT)) {
             var op_tok5: Token = this.advance();
-            var node5: ASTNode = this.make_node("UnaryOp");
+            var node5: ASTNode = this.make_node_at("UnaryOp", op_tok5);
             node5.value = op_tok5.value;
             node5.right = this.parse_unary();
             return node5;
         };
         if (this.check(TokenType.PLUS_PLUS)) {
             var op_tok3: Token = this.advance();
-            var node3: ASTNode = this.make_node("PreIncrement");
+            var node3: ASTNode = this.make_node_at("PreIncrement", op_tok3);
             node3.value = "++";
             node3.right = this.parse_unary();
             return node3;
         };
         if (this.check(TokenType.MINUS_MINUS)) {
             var op_tok4: Token = this.advance();
-            var node4: ASTNode = this.make_node("PreDecrement");
+            var node4: ASTNode = this.make_node_at("PreDecrement", op_tok4);
             node4.value = "--";
             node4.right = this.parse_unary();
             return node4;
@@ -1082,7 +1084,7 @@ class Parser {
                 expr = this.wrap_node("PostIncrement", expr, "--");
             // member access
             } else if (this.check(TokenType.DOT)) {
-                this.advance();
+                var dot_tok: Token = this.advance();
                 var mem_name: str = "";
                 if (this.check(TokenType.CONST_IDENT)) {
                     mem_name = this.advance().value;
@@ -1107,7 +1109,7 @@ class Parser {
                     };
                     this.expect(TokenType.RPAREN, "Expected ')' after arguments");
                 } else {
-                    expr = this.wrap_node("MemberAccess", expr, mem_name);
+                    expr = this.wrap_node("MemberAccess", expr, mem_name); expr.line = dot_tok.line; expr.col = dot_tok.col;
                 };
             // index access
             } else if (this.check(TokenType.LBRACKET)) {
@@ -1144,13 +1146,13 @@ class Parser {
                 expr = this.make_tuple_access_node(expr, idx_tok.value.toInt());
             // function call
             } else if (this.check(TokenType.LPAREN)) {
-                this.advance();
+                var lp_tok: Token = this.advance();
                 // retype(type_name): the type word must stay a plain identifier, not become a cast
                 var call_is_retype: bool = false;
                 if (expr.kind == "MemberAccess") {
                     if (expr.value == "retype") { call_is_retype = true; };
                 };
-                expr = this.wrap_node("FunctionCall", expr, "");
+                expr = this.wrap_node("FunctionCall", expr, ""); expr.line = lp_tok.line; expr.col = lp_tok.col;
                 while (!this.check(TokenType.RPAREN) && !this.check(TokenType.EOF)) {
                     if (call_is_retype && expr.args.length == 0) {
                         var rt_tok: Token = this.advance();
@@ -1290,7 +1292,7 @@ class Parser {
                 return null_lit_node;
             case TokenType.IDENTIFIER:
                 this.advance();
-                var ident_node: ASTNode = this.make_node("Identifier");
+                var ident_node: ASTNode = this.make_node_at("Identifier", tok);
                 ident_node.value = tok.value;
                 return ident_node;
             case TokenType.PRINT:

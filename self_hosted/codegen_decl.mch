@@ -1139,6 +1139,7 @@ extend CodeGen {
                 var tg_name: str = this.mchiTrim(line.substring(4, tg_open - 1));
                 this.keep.push(tg_name);
                 this.addTagType(tg_name);
+                this.mchiAddDecl("declare i8* @" + tg_name + "__name(i32)");
                 if (tg_close > tg_open + 1) {
                     var tg_mem: str = line.substring(tg_open + 1, tg_close - 1);
                     var tg_s: int = 0;
@@ -1155,6 +1156,12 @@ extend CodeGen {
                                     var tg_decl: str = "@" + tg_name + "__" + tg_m + " = external constant i32";
                                     this.keep.push(tg_decl);
                                     this.mchiAddDecl(tg_decl);
+                                    var tg_gp_key: str = tg_name + "." + tg_m;
+                                    var tg_gp_val: str = "@" + tg_name + "__" + tg_m;
+                                    this.keep.push(tg_gp_key);
+                                    this.keep.push(tg_gp_val);
+                                    this.putGP(tg_gp_key, tg_gp_val);
+                                    this.putGMT(tg_gp_key, tg_name);
                                 };
                             };
                             tg_s = tg_i + 1;
@@ -1220,7 +1227,7 @@ extend CodeGen {
         while (imi < program.children.length) {
             var imn: ASTNode = program.children[imi];
             if (imn.kind == "ImportStmt") {
-                if (imn.type_str != "") {
+                if (imn.type_str != "" && this.mchiIsMch(imn.type_str) == false) {
                     this.mchi_alias = imn.extra;
                     this.loadMchi(imn.type_str);
                     this.mchi_alias = "";
@@ -1228,6 +1235,13 @@ extend CodeGen {
             };
             imi = imi + 1;
         };
+    };
+
+    function mchiIsMch(src: str) -> bool {
+        if (src.length > 4) {
+            if (src.substring(src.length - 4, src.length - 1) == ".mch") { return true; };
+        };
+        return false;
     };
 
     function genImport(node: ASTNode) -> null {

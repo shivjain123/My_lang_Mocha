@@ -2767,7 +2767,7 @@ class TypeChecker {
                     };
 
                     if (dup_first == -1) {
-                        this.addErrorAt("Illegal redefinition of function '" + node.value + "'. Mocha prohibits Function OverLoading", node);
+                        if (node.extra == "") { this.addErrorAt("Illegal redefinition of function '" + node.value + "'. Mocha prohibits Function OverLoading", node); };
                     } else {
                         // build "function name(a: int, b: str) -> ret" for the earlier and the current function
                         var dup_sig_first: str = "";

@@ -447,7 +447,13 @@ extend CodeGen {
 
         var edeci: int = 0;
         while (edeci < this.extra_declares.length) {
-            result = result + this.extra_declares[edeci] + "\n";
+            var ed_dup: bool = false;
+            var edpi: int = 0;
+            while (edpi < preamble_lines.length) {
+                if (preamble_lines[edpi] == this.extra_declares[edeci]) { ed_dup = true; };
+                edpi = edpi + 1;
+            };
+            if (ed_dup == false) { result = result + this.extra_declares[edeci] + "\n"; };
             edeci = edeci + 1;
         };
 
@@ -461,6 +467,64 @@ extend CodeGen {
 
         return result;
     };
+};
+
+function mchDirOf(path: str) -> str {
+    var di: int = path.length - 1;
+    while (di >= 0) {
+        var dc: str = path.charAt(di);
+        if (dc == "/" || dc == "\\") { return path.substring(0, di); };
+        di = di - 1;
+    };
+    return "";
+};
+
+function mchIsFile(src: str) -> bool {
+    if (src.length > 4) {
+        if (src.substring(src.length - 4, src.length - 1) == ".mch") { return true; };
+    };
+    return false;
+};
+
+function mchResolve(prog: ASTNode, dir: str, mch_seen: str[]) -> ASTNode[] {
+    var out: ASTNode[] = [];
+    var ri: int = 0;
+    while (ri < prog.children.length) {
+        var rn: ASTNode = prog.children[ri];
+        if (rn.kind == "ImportStmt") {
+            if (mchIsFile(rn.type_str)) {
+                var rel: str = rn.type_str;
+                if (rel.length > 2) {
+                    if (rel.substring(0, 1) == "./") { rel = rel.substring(2, rel.length - 1); };
+                };
+                var rpath: str = rel;
+                if (dir != "") { rpath = dir + "/" + rel; };
+                var seen: bool = false;
+                var si: int = 0;
+                while (si < mch_seen.length) {
+                    if (mch_seen[si] == rpath) { seen = true; };
+                    si = si + 1;
+                };
+                if (seen == false) {
+                    mch_seen.push(rpath);
+                    var rf: File = open(rpath, "read");
+                    var rsrc: str = rf.read();
+                    rf.close();
+                    var rlex: Lexer = Lexer(rsrc);
+                    var rtoks: Token[] = rlex.tokenise();
+                    var rparser: Parser = Parser(rtoks);
+                    var rast: ASTNode = rparser.parse();
+                    var sub: ASTNode[] = mchResolve(rast, mchDirOf(rpath), mch_seen);
+                    var k1: int = 0;
+                    while (k1 < sub.length) { out.push(sub[k1]); k1 = k1 + 1; };
+                    var k2: int = 0;
+                    while (k2 < rast.children.length) { out.push(rast.children[k2]); k2 = k2 + 1; };
+                };
+            };
+        };
+        ri = ri + 1;
+    };
+    return out;
 };
 
 // ============================================================
@@ -480,6 +544,25 @@ function main(didLoad, source_file: str) -> null {
     // Step 3: Parse
     var parser: Parser = Parser(tokens);
     var ast: ASTNode = parser.parse();
+
+    // Step 3b: merge local .mch imports (imported statements go first)
+    var mch_seen: str[] = [];
+    var mc_copy: str = "";
+    var mci: int = 0;
+    while (mci < source_file.length) {
+        mc_copy = mc_copy + source_file.charAt(mci);
+        mci = mci + 1;
+    };
+    mch_seen.push(mc_copy);
+    var injected: ASTNode[] = mchResolve(ast, mchDirOf(mc_copy), mch_seen);
+    if (injected.length > 0) {
+        var merged: ASTNode[] = [];
+        var m1: int = 0;
+        while (m1 < injected.length) { merged.push(injected[m1]); m1 = m1 + 1; };
+        var m2: int = 0;
+        while (m2 < ast.children.length) { merged.push(ast.children[m2]); m2 = m2 + 1; };
+        ast.children = merged;
+    };
 
     // Step 4: Type check
     var tc: TypeChecker = TypeChecker();

@@ -92,6 +92,7 @@ extend CodeGen {
             case "SetLiteral":     return this.genSetLiteral(node);
             case "LibQualifiedCall":      return this.genLibQualifiedCall(node);
             case "QualifiedMethodCall":   return this.genQualifiedMethodCall(node);
+            case "TagAccess":          return this.genTagAccess(node);
             default:
                 mocha_error("MochaCodeGenError", "Unknown expression kind: " + node.kind);
                 return this.exprResult("%t0", "i32");
@@ -174,9 +175,7 @@ extend CodeGen {
     };
 
     function genNullLiteral(node: ASTNode) -> str {
-        var tmp: str = this.freshTemp();
-        this.emit("  " + tmp + " = add i32 0, 0");
-        return this.exprResult(tmp, "i32");
+        return this.exprResult("null", "i8*");
     };
 
     // --------------------------------------------------------
@@ -229,6 +228,18 @@ extend CodeGen {
         var cls: str = "%struct." + this.current_class + "*";
         this.emit("  " + tmp + " = load " + cls + ", " + cls + "* " + ptr);
         return this.exprResult(tmp, cls);
+    };
+
+    function genTagAccess(node: ASTNode) -> str {
+        var ta_key: str = node.value + "." + node.extra;
+        this.keep.push(ta_key);
+        if (this.global_ptrs.has(ta_key)) {
+            var ta_ptr: str = this.global_ptrs.get(ta_key); this.keep.push(ta_ptr);
+            var ta_tmp: str = this.freshTemp();
+            this.emit("  " + ta_tmp + " = load i32, i32* " + ta_ptr);
+            return this.exprResult(ta_tmp, "i32");
+        };
+        return this.exprResult("0", "i32");
     };
 
     // --------------------------------------------------------
@@ -617,6 +628,18 @@ extend CodeGen {
     // --------------------------------------------------------
 
     function genMemberAccess(node: ASTNode) -> str {
+        if (node.left.kind == "Identifier") {
+            var ma_key: str = node.left.value + "." + node.value;
+            this.keep.push(ma_key);
+            if (this.hasLocal(node.left.value) == false) {
+                if (this.global_ptrs.has(ma_key)) {
+                    var ma_ptr: str = this.global_ptrs.get(ma_key); this.keep.push(ma_ptr);
+                    var ma_tmp: str = this.freshTemp();
+                    this.emit("  " + ma_tmp + " = load i32, i32* " + ma_ptr);
+                    return this.exprResult(ma_tmp, "i32");
+                };
+            };
+        };
         var obj_result: str = this.genExpr(node.left);
         var obj_reg:    str = this.exprReg(obj_result);
         var obj_type:   str = this.exprType(obj_result);
@@ -933,9 +956,7 @@ extend CodeGen {
 
     function genArrayInitElem(arr: str, index: int, val_reg: str, elem_llvm: str) -> null {
         var cast: str = this.freshTemp();
-        if (elem_llvm == "i8*") {
-            this.emit("  call void @mocha_array_init_set(%MochaArray* " + arr + ", i32 " + str(index) + ", i8* " + val_reg + ")");
-        } else {
+        if (elem_llvm.length > 0) {
             var alloca: str = this.freshTemp();
             this.emit("  " + alloca + " = alloca " + elem_llvm);
             this.emit("  store " + elem_llvm + " " + val_reg + ", " + elem_llvm + "* " + alloca);
@@ -958,7 +979,7 @@ extend CodeGen {
         if (node.right != null) {
             var size2_result: str = this.genExpr(node.right);
             var size2_reg:    str = this.exprReg(size2_result);
-            this.emit("  " + tmp + " = call %MochaArray2D* @mocha_array2d_new(i32 " + size_reg + ", i32 " + size2_reg + ", i32 " + str(elem_size) + ", i32 0, i32 " + size2_reg + ")");
+            this.emit("  " + tmp + " = call %MochaArray2D* @mocha_array2d_new(i32 " + size_reg + ", i32 " + size2_reg + ", i32 " + str(elem_size) + ", i32 0, i32 " + size2_reg + ", i32 0)");
             return this.exprResult(tmp, "%MochaArray2D*");
         };
 
