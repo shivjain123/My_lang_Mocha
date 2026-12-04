@@ -257,7 +257,7 @@ def _elem_type(llvm):
 
 
 # ---------------------------------------------------------------- collection type inference
-def infer_collections(fn):
+def _infer_collections_impl(fn):
     """-> {ptr name: (mocha type or None, how)} for every collection local/param of fn.
     how: evidence | creation:<callee> | call:<callee> | ucall:<callee> | inherit | fixed | unknown:<why>"""
     instrs = [i for l in fn.block_order for i in fn.blocks[l].instrs]
@@ -681,6 +681,16 @@ def infer_collections(fn):
         out[ptr] = (None, "unknown:set op on an untyped operand")
     return out
 
+_IC_CACHE = {}        # (id(fn), recursion depth) -> result; cleared by infer_returns
+
+
+def infer_collections(fn):
+    key = (id(fn), _FWD_DEPTH[0])
+    hit = _IC_CACHE.get(key)
+    if hit is None:
+        hit = _IC_CACHE[key] = _infer_collections_impl(fn)
+    return hit
+
 def build_field_types(funcs):
     """(struct, field index) -> type, for fields that a tuple literal is stored into. Conflicting writers give None."""
     out = {}
@@ -796,6 +806,7 @@ def infer_returns(funcs, g):
     """Fills RET_MAP for functions with ambiguous LLVM return types.
     Returns {name: (type or None, how)}."""
     RET_MAP.clear()
+    _IC_CACHE.clear()
     RET_MAP.update(LIB_SIGS)
     TAG_NAMES.clear()
     TAG_NAMES.update(g.tags)
@@ -936,6 +947,7 @@ def infer_returns(funcs, g):
             info[name] = (ty, how)
             if ty and RET_MAP.get(name) != ty:
                 RET_MAP[name] = ty
+                _IC_CACHE.clear()
                 changed = True
         if not changed:
             break
@@ -1852,7 +1864,7 @@ def emit_function(fn, g):
             pd_ = defs.get(toks[0])
             pl_ = LOAD_RE.match(pd_.text) if pd_ is not None and pd_.op == "load" else None
             pty_ = infer_collections(fn).get(pl_.group(3), (None, ""))[0] if pl_ else None
-            pnm_ = {"int[]": "ptr_of_int", "float[]": "ptr_of_float", "vast[]": "ptr_of_vast", "bool[]": "ptr_of_bool"}.get(pty_)
+            pnm_ = {"int[]": "ptr_of_int", "float[]": "ptr_of_float", "vast[]": "ptr_of_vast", "bool[]": "ptr_of_bool"}.get(pty_) # type: ignore
             if pnm_:
                 return f"{pnm_}({value(toks[0])})"
         if callee in RENAME:

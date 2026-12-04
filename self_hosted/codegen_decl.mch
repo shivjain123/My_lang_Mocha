@@ -1048,6 +1048,47 @@ extend CodeGen {
         if (ct_have == false) { this.classes_with_ctors.push(ct_name); };
     };
 
+    function mchiDefaultLine(line: str) -> null {
+        if (line.length < 13) { return; };
+        var df_rest: str = this.mchiTrim(line.substring(11, line.length - 1));
+        var df_eq: int = this.mchiFind(df_rest, " = ", 0);
+        if (df_eq < 1) { return; };
+        var df_head: str = df_rest.substring(0, df_eq - 1);
+        var df_vt: str = this.mchiTrim(df_rest.substring(df_eq + 3, df_rest.length - 1));
+        var df_sp: int = this.mchiFind(df_head, " ", 0);
+        if (df_sp < 1) { return; };
+        var df_cm: str = this.mchiTrim(df_head.substring(0, df_sp - 1));
+        var df_pn: str = this.mchiTrim(df_head.substring(df_sp + 1, df_head.length - 1));
+        var df_vs: int = this.mchiFind(df_vt, " ", 0);
+        if (df_vs < 1) { return; };
+        var df_val: str = df_vt.substring(0, df_vs - 1);
+        var df_ty: str = this.mchiTrim(df_vt.substring(df_vs + 1, df_vt.length - 1));
+        if (df_ty != "i8") { return; };
+        var df_dot: int = this.mchiFind(df_cm, ".", 0);
+        if (df_dot < 1) { return; };
+        var df_key: str = df_cm.substring(0, df_dot - 1) + "_" + df_cm.substring(df_dot + 1, df_cm.length - 1);
+        this.keep.push(df_key);
+        this.keep.push(df_pn);
+        if (this.param_table.has(df_key) == false) { return; };
+        var df_enc: str = this.param_table.get(df_key); this.keep.push(df_enc);
+        var df_node: ASTNode = ASTNode();
+        df_node.kind = "BoolLiteral";
+        df_node.bool_val = df_val != "0";
+        this.param_defaults.push(df_node);
+        var df_idx: int = this.param_defaults.length - 1;
+        var df_parts: str[] = splitComma(df_enc);
+        var df_out: str = "";
+        var df_i: int = 0;
+        while (df_i < df_parts.length) {
+            var df_piece: str = df_parts[df_i];
+            if (this.fieldName(df_piece) == df_pn) { df_piece = df_pn + "|" + str(df_idx); };
+            if (df_out != "") { df_out = df_out + ","; };
+            df_out = df_out + df_piece;
+            df_i = df_i + 1;
+        };
+        this.putPT(df_key, df_out);
+    };
+
     function loadMchiLine(raw: str, lib_name: str) -> null {
         var line: str = this.mchiTrim(raw);
         if (line.length < 2) { return; };
@@ -1082,6 +1123,10 @@ extend CodeGen {
 
         if (this.mchiStarts(line, "// ctor ")) {
             this.mchiCtorLine(line);
+            return;
+        };
+        if (this.mchiStarts(line, "// default ")) {
+            this.mchiDefaultLine(line);
             return;
         };
         if (this.mchiStarts(line, "//")) { return; };

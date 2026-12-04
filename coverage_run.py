@@ -20,7 +20,12 @@ def reason_of(msg):
     return msg[:130]
 
 
-files = sorted(glob.glob("*.ll"))
+def src_path(stem):
+    """corpus_current names are 'folder__sub__name'; the source is ..\\folder\\sub\\name.mch"""
+    return os.path.join("..", *stem.split("__")) + ".mch"
+
+
+files = sorted(f for f in glob.glob("*.ll") if not f.startswith("self_hosted__"))
 if not files:
     print("❌ No .ll files here. Run me from corpus_current\\")
     sys.exit(1)
@@ -37,7 +42,7 @@ stale = []
 
 for f in files:
     stem = f[:-3]
-    mch0 = os.path.join("..", stem + ".mch")
+    mch0 = src_path(stem)
     if os.path.exists(mch0) and os.path.getmtime(mch0) > os.path.getmtime(f):
         stale.append(stem)                 # the source changed after this .ll was built
         continue
@@ -49,7 +54,7 @@ for f in files:
         bad_files.append((f, f"{type(e).__name__}: {e}"))
         continue
 
-    mch = os.path.join("..", stem + ".mch")
+    mch = src_path(stem)
     if os.path.exists(mch):
         src = open(mch, encoding="utf-8", errors="replace", newline="").read().split("\n")
     else:
@@ -153,7 +158,7 @@ def default_fns(ll_name):
     """Functions the source declares with default parameters ('function add(a: int, b: int = 10)'): the IR only has the values the compiler filled in."""
     if ll_name not in _dfn:
         try:
-            txt = open(os.path.join("..", ll_name[:-3] + ".mch"), encoding="utf-8", errors="replace").read()
+            txt = open(src_path(ll_name[:-3]), encoding="utf-8", errors="replace").read()
         except OSError:
             txt = ""
         _dfn[ll_name] = set(re.findall(r'\bfunction\s+(\w+)\s*\([^)]*=[^)]*\)', txt))

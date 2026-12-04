@@ -766,6 +766,13 @@ extend CodeGen {
         var idx_result: str = this.genExpr(node.right);
         var idx_reg:    str = this.exprReg(idx_result);
         if (this.exprType(obj_result) == "%MochaDict*") { return this.genDictRead(node, obj_reg, idx_reg); };
+        if (node.left.kind == "IndexAccess" && this.exprType(obj_result) == "i8*") {
+            if (this.inferMochaType(node.left.left) == "dict") {
+                var chain_cast: str = this.freshTemp();
+                this.emit("  " + chain_cast + " = bitcast i8* " + obj_reg + " to %MochaDict*");
+                return this.genDictRead(node, chain_cast, idx_reg);
+            };
+        };
 
         // element type from the variable, field, or nested index (default i32, as in Python)
         var elem_llvm: str = "i32";
