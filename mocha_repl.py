@@ -600,7 +600,7 @@ def run_repl():
     evaluator = Evaluator()
 
     print("╔══════════════════════════════════╗")
-    print("║   Mocha REPL v1.8  🐶            ║")
+    print("║   Mocha REPL v1.9  🐶            ║")
     print("║   'exit' to quit                 ║")
     print("║   'clear' to reset state         ║")
     print("║   'vars' to show variables       ║")
@@ -668,7 +668,7 @@ def run_repl():
         if line.strip() == 'help':
             print("""
         ╔══════════════════════════════════════════════════════╗
-        ║              Mocha REPL v1.8 — Help                  ║
+        ║              Mocha REPL v1.9 — Help                  ║
         ╠══════════════════════════════════════════════════════╣
         ║  COMMANDS                                            ║
         ║    help      show this help                          ║

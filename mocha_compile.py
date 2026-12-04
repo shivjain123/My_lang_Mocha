@@ -1455,7 +1455,7 @@ def compile_mocha(source_file: str, output_name: str = "a.out", debug: bool = Fa
     import time
     start = time.time()
 
-    print(f"🔥 Mocha Compiler v1.8")
+    print(f"🔥 Mocha Compiler v1.9")
     print(f"📄 Compiling: {source_file}\n")
 
     if not source_file.endswith('.mch'):

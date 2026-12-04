@@ -41,7 +41,7 @@ extend CodeGen {
     // generate — main entry point
     // --------------------------------------------------------
 
-    function generate(program: ASTNode) -> str {
+    function generate(program: ASTNode, outf: File) -> str {
         var entry_func_name:   str      = "";
         var entry_func_params: ASTNode[] = [];
 
@@ -425,26 +425,7 @@ extend CodeGen {
         // 4. Extra declares
         // 5. Main output
 
-        var result: str = "";
-
-        var pri: int = 0;
-        while (pri < preamble_lines.length) {
-            result = result + preamble_lines[pri] + "\n";
-            pri = pri + 1;
-        };
-
-        var stri: int = 0;
-        while (stri < str_lines.length) {
-            result = result + str_lines[stri] + "\n";
-            stri = stri + 1;
-        };
-
-        var tdeci: int = 0;
-        while (tdeci < this.type_declarations.length) {
-            if (this.typeDeclSeenBefore(tdeci) == false) { result = result + this.type_declarations[tdeci] + "\n"; };
-            tdeci = tdeci + 1;
-        };
-
+        var ed_lines: str[] = [];
         var edeci: int = 0;
         while (edeci < this.extra_declares.length) {
             var ed_dup: bool = false;
@@ -453,19 +434,23 @@ extend CodeGen {
                 if (preamble_lines[edpi] == this.extra_declares[edeci]) { ed_dup = true; };
                 edpi = edpi + 1;
             };
-            if (ed_dup == false) { result = result + this.extra_declares[edeci] + "\n"; };
+            if (ed_dup == false) { ed_lines.push(this.extra_declares[edeci]); };
             edeci = edeci + 1;
         };
-
-        result = result + "\n";
-
-        var oi: int = 0;
-        while (oi < this.output.length) {
-            result = result + this.output[oi] + "\n";
-            oi = oi + 1;
+        var td_lines: str[] = [];
+        var tdeci: int = 0;
+        while (tdeci < this.type_declarations.length) {
+            if (this.typeDeclSeenBefore(tdeci) == false) { td_lines.push(this.type_declarations[tdeci]); };
+            tdeci = tdeci + 1;
         };
 
-        return result;
+        writeIR(outf, preamble_lines);
+        writeIR(outf, str_lines);
+        writeIR(outf, td_lines);
+        writeIR(outf, ed_lines);
+        outf.write("\n");
+        writeIR(outf, hoistAllocas(this.output));
+        return "";
     };
 };
 
@@ -527,6 +512,58 @@ function mchResolve(prog: ASTNode, dir: str, mch_seen: str[]) -> ASTNode[] {
     return out;
 };
 
+function hoistAllocas(lines: str[]) -> str[] {
+    var out: str[] = [];
+    var i: int = 0;
+    while (i < lines.length) {
+        var ln: str = lines[i];
+        var is_def: bool = false;
+        if (ln.length > 7) {
+            if (ln.substring(0, 6) == "define ") { is_def = true; };
+        };
+        if (is_def == false) {
+            out.push(ln);
+            i = i + 1;
+            continue;
+        };
+        var e: int = i;
+        while (e < lines.length && lines[e] != "}") { e = e + 1; };
+        var p: int = i + 1;
+        if (p < e) {
+            var nx: str = lines[p];
+            if (nx.length > 1) {
+                if (nx.charAt(nx.length - 1) == ":" && nx.charAt(0) != " ") { p = p + 1; };
+            };
+        };
+        var k: int = i;
+        while (k < p) { out.push(lines[k]); k = k + 1; };
+        var q: int = p;
+        while (q < e) {
+            var aq: str = lines[q];
+            if (aq.contains(" = alloca ") && aq.contains(", ") == false) { out.push(aq); };
+            q = q + 1;
+        };
+        q = p;
+        while (q < e) {
+            var bq: str = lines[q];
+            if (bq.contains(" = alloca ") && bq.contains(", ") == false) { q = q + 1; continue; };
+            out.push(bq);
+            q = q + 1;
+        };
+        if (e < lines.length) { out.push(lines[e]); };
+        i = e + 1;
+    };
+    return out;
+};
+
+function writeIR(f: File, lines: str[]) -> null {
+    var wi: int = 0;
+    while (wi < lines.length) {
+        f.write(lines[wi] + "\n");
+        wi = wi + 1;
+    };
+};
+
 // ============================================================
 // compiler.mch entry point
 // ============================================================
@@ -580,12 +617,11 @@ function main(didLoad, source_file: str) -> null {
         sfi = sfi + 1;
     };
     cg.source_file = sf_copy;
-    var ir: str = cg.generate(ast);
-
-    // Step 6: Write output
     var out_file: str = source_file + ".ll";
     var out: File = open(out_file, "write");
-    out.write(ir);
+    var ir: str = cg.generate(ast, out);
+
+    // Step 6: output was streamed by generate
     out.close();
 
     puts("Done! IR written to: " + out_file);

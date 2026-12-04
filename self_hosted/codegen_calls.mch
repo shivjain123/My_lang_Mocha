@@ -299,7 +299,8 @@ extend CodeGen {
             var key_reg: str = this.exprReg(args[0]);
             var val_reg: str = this.exprReg(args[1]);
             var val_type: str = this.exprType(args[1]);
-            var cast: str = this.boxTemp(val_reg, val_type);
+            var cast: str = val_reg; // ht_raw: the table keeps the pointer, so a string goes in as itself
+            if (val_type != "i8*") { cast = this.boxTemp(val_reg, val_type); };
             this.emit("  call void @mocha_ht_put(%struct.MochaHashTable* " + ht_reg + ", i8* " + key_reg + ", i8* " + cast + ")");
             return this.exprResult("void", "void");
         };
@@ -350,6 +351,8 @@ extend CodeGen {
     function genStructMethodCall(obj_reg: str, obj_type: str, member: str, node: ASTNode) -> str {
         var class_name: str = this.inferClassName(obj_type);
         var mangled:    str = class_name + "_" + member;
+        var ext_m: str = "mocha_ext_" + this.sanitizeTypeName(class_name) + "_" + member;
+        if (this.method_return_types.has(mangled) == false) { if (this.method_return_types.has(ext_m)) { this.keep.push(ext_m); mangled = ext_m; }; };
         var ret_type: str = this.getReturnType(mangled, node); this.keep.push(ret_type);
         var args: str[] = this.completeArgs(mangled, node);
         var arg_str: str = obj_type + " " + obj_reg;

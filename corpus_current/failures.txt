@@ -1,10 +1,4 @@
 
-allEncompassing_v0.6_tests
-      Γ¥î Type errors found:
-         MochaTypeError at line 922, col 21: occs() on a 2D array requires a 'row=' or 'col=' argument. Example: arr.occs(val, row=0) or arr.occs(val, col=2)
-         MochaTypeError at line 923, col 21: occs() on a 2D array requires a 'row=' or 'col=' argument. Example: arr.occs(val, row=0) or arr.occs(val, col=2)
-         MochaTypeError at line 924, col 21: occs() on a 2D array requires a 'row=' or 'col=' argument. Example: arr.occs(val, row=0) or arr.occs(val, col=2)
-
 caller
       Γ£à Imported: ./lib_a.mch
     Step 3: Type Checking...
@@ -53,35 +47,23 @@ complex_str_check
       Γ¥î Type errors found:
          MochaTypeError at line 2, col 29: Complex() arguments must be int, vast or float, not 'str'
 
-comprehensive_v0.5_tests
-    corpus_current\comprehensive_v0.5_tests.ll:4185:21: error: use of undefined value '@fclose'
-     4185 |   %t1469 = call i32 @fclose(i8* %t1468)
-          |                     ^
-    1 error generated.
-
 ctor_arity_check
       Γ£à No imports
     Step 3: Type Checking...
       Γ¥î Type errors found:
          MochaTypeError at line 10, col 21: Constructor of 'Box' takes at most 1 argument(s), got 3
 
-decomp_suite07
-    Step 3: Type Checking...
-      Γ£à Type check passed
-    Step 4: Code Generation...
-      Γ¥î MochaCodeGenError at line 464, col 9: sort() cannot determine a supported element type for this argument (supported: int[], float[], str[], vast[], bool[]); assign it to a typed variable first
-
-diagonalise
-    Step 3: Type Checking...
-      Γ¥î Type errors found:
-         MochaTypeError at line 10, col 5: Type mismatch in declaration of 'evals': declared as 'float[]' but value is 'Complex[]'
-         MochaTypeError at line 11, col 5: Type mismatch in declaration of 'evecs': declared as 'float[][]' but value is 'Complex[][]'
-
 dict_cycle_test
       Γ£à No imports
     Step 3: Type Checking...
       Γ¥î Type errors found:
          MochaTypeError at line 10, col 5: Cannot store dict 'd' inside itself. That creates a cycle, and printing or releasing it would never end
+
+examples__diagonalise
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaTypeError at line 10, col 5: Type mismatch in declaration of 'evals': declared as 'float[]' but value is 'Complex[]'
+         MochaTypeError at line 11, col 5: Type mismatch in declaration of 'evecs': declared as 'float[][]' but value is 'Complex[][]'
 
 extend_private
     Step 3: Type Checking...
@@ -94,12 +76,6 @@ file_test
       Γ£à Type check passed
     Step 4: Code Generation...
       Γ¥î MochaCodeGenError at line 3, col 27: File has no method 'readine'
-
-hello
-      Γ£à 10 tokens
-    Step 2: Parsing...
-    MochaParseError at line 1, col 27: Expected ';' after import (found 'from' [FROM] instead, at line 1, col 33)
-    MochaParseError at line 1, col 38: Expected 'import' after source (found 'as' [AS] instead, at line 1, col 48)
 
 lib_a
       Γ£à No imports
@@ -149,17 +125,125 @@ multiple_inh_base
       Γ¥î Type errors found:
          MochaTypeError at line 9, col 1: Diamond conflict: field 'age' is inherited from both Bird and Horse in class 'Pegasus'. Mocha does not support diamond inheritance of fields ΓÇö rename one of the conflicting fields to resolve this.
 
+self_hosted__ast
+      Γ£à No imports
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
+self_hosted__bad_call
+    corpus_current\self_hosted__bad_call.ll:447:18: error: use of undefined value '@nosuch'
+      447 |   %t1 = call i32 @nosuch(i32 %t0)
+          |                  ^
+    1 error generated.
+
+self_hosted__codegen_calls
+         MochaTypeError at line 1153, col 13: Type mismatch in declaration of 'mangled': declared as 'str' but value is 'int'
+         MochaTypeError at line 1154, col 21: '.method_return_types' is not a method or property on 'CodeGen'
+         MochaTypeError at line 1155, col 68: '.keep' is not a method or property on 'CodeGen'
+         MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
+self_hosted__codegen_decl
+         MochaTypeError at line 1231, col 25: '.mchi_alias' is not a method or property on 'CodeGen'
+         MochaTypeError at line 1232, col 38: '.type_str' is not a method or property on 'ASTNode'
+         MochaTypeError at line 1233, col 25: '.mchi_alias' is not a method or property on 'CodeGen'
+         MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
+self_hosted__codegen_expr
+         MochaTypeError at line 2125, col 28: Cannot compare 'unknown' with 'str'. Type coercion is prohibited in Mocha
+         MochaTypeError at line 2128, col 17: '.left' is not a method or property on 'ASTNode'
+         MochaTypeError at line 2128, col 28: Cannot compare 'unknown' with 'str'. Type coercion is prohibited in Mocha
+         MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
+self_hosted__codegen_stmt
+         MochaTypeError at line 1017, col 41: '.cases' is not a method or property on 'ASTNode'
+         MochaTypeError at line 1017, col 47: Cannot index into non-array type 'unknown'
+         MochaTypeError at line 1018, col 40: '.body' is not a method or property on 'ASTNode'
+         MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
+self_hosted__codegen_utils
+      Γ£à 1 lib(s) resolved
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
+self_hosted__imp_lib
+      Γ£à No imports
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
+self_hosted__lexer
+      Γ£à 1 lib(s) resolved
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
+self_hosted__parser
+      Γ£à 1 lib(s) resolved
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
+self_hosted__ScopeManager
+      Γ£à No imports
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
+self_hosted__strret_test
+    MochaParseError at line 11, col 5: Expected an expression (literal, variable, function call, cast, or grouped expression with '('). Got '}' (RBRACE)
+    MochaParseError at line 11, col 6: Expected an expression (literal, variable, function call, cast, or grouped expression with '('). Got ';' (SEMICOLON)
+    MochaParseError at line 17, col 1: Expected an expression (literal, variable, function call, cast, or grouped expression with '('). Got '}' (RBRACE)
+    MochaParseError at line 17, col 2: Expected an expression (literal, variable, function call, cast, or grouped expression with '('). Got ';' (SEMICOLON)
+
+self_hosted__symtable
+      Γ£à No imports
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
+self_hosted__tc_col_test
+         MochaTypeError at line 6, col 20: Cannot use '+' on type 'str'. Arithmetic requires int or float
+         MochaTypeError at line 7, col 18: 'undefined_name' is not declared. Did you forget 'var undefined_name: type = value;'?
+         MochaTypeError at line 8, col 12: '.nothing' is not a method or property on 'int'
+         MochaTypeError at line 10, col 5: Type mismatch in declaration of 'e': declared as 'str' but value is 'int'
+
+self_hosted__tc_col2_test
+         MochaTypeError at line 11, col 5: Type mismatch in declaration of 'z': declared as 'str' but value is 'int'
+         MochaTypeError at line 12, col 20: Cannot use '/' on type 'str'. Arithmetic requires int or float
+         MochaTypeError at line 14, col 20: Unary '-' requires int or float, got 'str'
+         MochaTypeError at line 14, col 5: Type mismatch in declaration of 'w': declared as 'float' but value is 'str'
+
+self_hosted__tc_err_test
+      Γ£à 2 lib(s) resolved
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaTypeError at line 4, col 5: Type mismatch in declaration of 'x': declared as 'int' but value is 'str'
+
+self_hosted__token
+      Γ£à No imports
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
+self_hosted__typechecker
+      Γ£à 1 lib(s) resolved
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
+self_hosted__utils
+      Γ£à No imports
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
 shared_field
       Γ£à No imports
     Step 3: Type Checking...
       Γ¥î Type errors found:
          MochaTypeError at line 2, col 5: 'shared' is not allowed on fields ΓÇö use a module-level variable instead
-
-suite_of_v0.7
-    Step 3: Type Checking...
-      Γ£à Type check passed
-    Step 4: Code Generation...
-      Γ¥î MochaCodeGenError at line 462, col 9: sort() cannot determine a supported element type for this argument (supported: int[], float[], str[], vast[], bool[]); assign it to a typed variable first
 
 test_co
       Γ£à No imports
@@ -288,15 +372,39 @@ test_ng
          MochaTypeError at line 2, col 5: 'weak' only applies to a field whose type is a single class, not 'dict'
 
 test_nv
-    ≡ƒöÑ Mocha Compiler v1.8
+    ≡ƒöÑ Mocha Compiler v1.9
     ≡ƒôä Compiling: C:\Users\shiv jain\Coding_Projects\My_Codes\Mocha\Python_AND_ExecutableFiles\test_nv.mch
       Γ¥î mocha-native file not found: C:\Users\shiv jain\Coding_Projects\My_Codes\Mocha\Python_AND_ExecutableFiles\some_folder\fake.a
 
 test_ny
-      ΓÜí C++ cached
+      ΓÜí runtime cached
       ΓÜí sqlite3 cached
       Γ¥î // mocha-native: is not supported together with CUDA (mocha-neuron GPU) programs yet.
          The CUDA link path builds its own objects, so your native files would be ignored.
+
+tests__suites__allEncompassing_v0.6_tests
+      Γ¥î Type errors found:
+         MochaTypeError at line 922, col 21: occs() on a 2D array requires a 'row=' or 'col=' argument. Example: arr.occs(val, row=0) or arr.occs(val, col=2)
+         MochaTypeError at line 923, col 21: occs() on a 2D array requires a 'row=' or 'col=' argument. Example: arr.occs(val, row=0) or arr.occs(val, col=2)
+         MochaTypeError at line 924, col 21: occs() on a 2D array requires a 'row=' or 'col=' argument. Example: arr.occs(val, row=0) or arr.occs(val, col=2)
+
+tests__suites__comprehensive_v0.5_tests
+    corpus_current\tests__suites__comprehensive_v0.5_tests.ll:4155:21: error: use of undefined value '@fclose'
+     4155 |   %t1469 = call i32 @fclose(i8* %t1468)
+          |                     ^
+    1 error generated.
+
+tests__suites__suite_of_v0.7
+    Step 3: Type Checking...
+      Γ£à Type check passed
+    Step 4: Code Generation...
+      Γ¥î MochaCodeGenError at line 462, col 9: sort() cannot determine a supported element type for this argument (supported: int[], float[], str[], vast[], bool[]); assign it to a typed variable first
+
+tests__symcha__chebyshevs_test
+         MochaTypeError at line 4, col 41: 'cheby_T_expr' is local to its file and cannot be called from outside
+         MochaTypeError at line 5, col 41: 'cheby_T_expr' is local to its file and cannot be called from outside
+         MochaTypeError at line 6, col 41: 'cheby_T_expr' is local to its file and cannot be called from outside
+         MochaTypeError at line 7, col 41: 'cheby_T_expr' is local to its file and cannot be called from outside
 
 unreach_check
       Γ£à No imports

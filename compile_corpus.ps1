@@ -5,12 +5,14 @@ $log = Join-Path $outDir "failures.txt"
 
 $ok = 0
 $fail = @()
-$files = Get-ChildItem -Filter *.mch | Sort-Object Name
+$skip = "\\(lib|zig-lib|corpus_current|corpus_failed|decomp_out|decomp_out_baseline|decompiler_dev|_old_build|node_modules|\.git)\\"
+$files = Get-ChildItem -Recurse -Filter *.mch | Where-Object { $_.FullName -notmatch $skip } | Sort-Object FullName
 $i = 0
 
 foreach ($f in $files) {
     $i++
-    $name = $f.BaseName
+    $rel = $f.FullName.Substring((Get-Location).Path.Length + 1)
+    $name = ($rel -replace '\.mch$','') -replace '[\\/]','__'
     $out = Join-Path $outDir $name
     Remove-Item "$out.ll" -ErrorAction SilentlyContinue   # never trust a stale file
 
