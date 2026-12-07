@@ -401,6 +401,9 @@ class Parser:
                 base = self.TYPE_TOKENS[tok.type]
             elif tok.type == TokenType.LAMBDA:
                 self.advance()
+                if self.check(TokenType.ARROW):
+                    self.advance()
+                    return "lambda->" + self.parse_type()
                 return "lambda"
             elif tok.type in (TokenType.IDENTIFIER, TokenType.CONST_IDENT):
                 self.advance()

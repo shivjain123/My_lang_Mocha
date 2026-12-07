@@ -10,12 +10,12 @@ function is_square(n: vast) -> bool {
     var root: vast = vast(r);
     if (root * root < n) {
         while ((root + 1) * (root + 1) <= n) {
-            root = root + 1;
+            root++;
         };
     };
     if (root * root > n) {
         while (root * root > n) {
-            root = root - 1;
+            root--;
         };
     };
     return root * root == n;
@@ -153,7 +153,7 @@ function main(didLoad) -> null {
     var sw: Stopwatch = Stopwatch();
     sw.begin();
 
-    const LIMIT: int = 1000000;
+    const LIMIT: int = 800000;
     print("========================================", newLine=true);
     print("4D EULER BRICK SEARCH (MOCHA)", newLine=true);
     print("limit = ", LIMIT, newLine=true);

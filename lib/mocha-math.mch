@@ -147,8 +147,8 @@ extend float {
     function log() -> Complex native mocha_ext_float_log;
     function log2() -> Complex native mocha_ext_float_log2;
     function log10() -> Complex native mocha_ext_float_log10;
-    function derivative(f: lambda) -> float native mocha_math_derivative;
-    function limit(f: lambda) -> float native mocha_math_limit;
+    function derivative(f: lambda -> float) -> float native mocha_math_derivative;
+    function limit(f: lambda -> float) -> float native mocha_math_limit;
     function erf() -> float native mocha_wrap_erf;
     function cosec(mes: int) -> float {
         return mocha_ext_float_cosec_ffi(this, mes);
@@ -213,10 +213,10 @@ function atan2(y: float, x: float) -> float {
 };
 
 ~~ integral needs a and b — standalone function
-function integral(f: lambda, a: float, b: float) -> float native mocha_math_integral;
+function integral(f: lambda -> float, a: float, b: float) -> float native mocha_math_integral;
 
 ~~ limit at infinity — no point needed
-function limit_inf(f: lambda) -> float native mocha_math_limit_inf;
+function limit_inf(f: lambda -> float) -> float native mocha_math_limit_inf;
 
 ~~ Seeded pseudo-random numbers (SplitMix64). Same seed gives the same sequence on every platform. Not cryptographic.
 ~~ rand_int / rand_vast include both ends; rand_float returns min <= x < max. If max < min they are swapped.

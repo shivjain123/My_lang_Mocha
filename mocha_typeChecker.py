@@ -1064,6 +1064,8 @@ class TypeChecker:
         
         # Lambda invocation — pred(x) where pred is of type "lambda"
         symbol = self.symbols.lookup_safe(func_name)
+        if str(symbol.get("type") if symbol else "").startswith("lambda->"):
+            return symbol.get("type")[8:]
         if symbol and symbol.get("type") == "lambda":
             # Can't statically know return type — return "unknown" and let codegen handle it
             return "unknown"

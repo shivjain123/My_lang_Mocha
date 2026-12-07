@@ -67,6 +67,7 @@ extend CodeGen {
             case "BoolLiteral":    return this.genBoolLiteral(node);
             case "StrLiteral":     return this.genStrLiteral(node);
             case "NullLiteral":    return this.genNullLiteral(node);
+            case "ComplexLiteral": return this.genComplexLiteral(node);
             case "Identifier":     return this.genIdentifier(node);
             case "This":           return this.genThis(node);
             case "BinaryOp":       return this.genBinaryOp(node);
@@ -172,6 +173,16 @@ extend CodeGen {
         this.emit("  " + tptr + " = getelementptr [" + str(len) + " x i8], [" + str(len) + " x i8]* " + gname + ", i32 0, i32 0");
         this.emit("  " + tstr + " = call i8* @mocha_str_literal(i8* " + tptr + ")");
         return this.exprResult(tstr, "i8*");
+    };
+
+    function genComplexLiteral(node: ASTNode) -> str {
+        var cl_f: ASTNode = ASTNode();
+        cl_f.kind = "FloatLiteral";
+        cl_f.real_val = node.real_val;
+        var cl_r: str = this.genFloatLiteral(cl_f);
+        var cl_tmp: str = this.freshTemp();
+        this.emit("  " + cl_tmp + " = call %struct.MochaComplex* @mocha_complex_new(double 0.0, double " + this.exprReg(cl_r) + ")");
+        return this.exprResult(cl_tmp, "%struct.MochaComplex*");
     };
 
     function genNullLiteral(node: ASTNode) -> str {
@@ -827,6 +838,11 @@ extend CodeGen {
             var ft: str = this.getFieldMochaType(base_t, node.value);
             if (ft == "unknown") { return ""; };
             return ft;
+        };
+        if (node.kind == "FunctionCall") {
+            if (node.left.kind == "Identifier") {
+                if (this.func_mocha_ret.has(node.left.value)) { var fc_t: str = this.func_mocha_ret.get(node.left.value); this.keep.push(fc_t); return fc_t; };
+            };
         };
         if (node.kind == "IndexAccess") {
             return this.stripArrayBrackets(this.inferMochaType(node.left));
@@ -1897,11 +1913,14 @@ extend CodeGen {
         var lc_elem_mt: str = this.inferMochaType(node.left);
         this.keep.push(lc_elem_mt);
         if (lc_elem_mt == "" || lc_elem_mt == "unknown") { lc_elem_mt = lc_src_mt; };
+        var lc_nested: bool = false;
+        if (node.left.kind == "ListComprehension") { lc_nested = true; lc_elem_mt = "int[]"; };
         var lc_elem_llvm: str = this.toLLVMType(lc_elem_mt);
         if (lc_elem_llvm == "i1") { lc_elem_llvm = "i8"; };
         var lc_size: int = 8;
         if (lc_elem_llvm == "i32") { lc_size = 4; };
         if (lc_elem_llvm == "i8")  { lc_size = 1; };
+        var lc_inner_size: int = this.lc_last_inner_size;
 
         var lc_has_else: bool = false;
         if (node.condition != null) {
@@ -2012,6 +2031,13 @@ extend CodeGen {
 
         var lc_final: str = this.freshTemp();
         this.emit("  " + lc_final + " = load %MochaArray*, %MochaArray** " + lc_arr_ptr);
+        if (lc_nested) {
+            var lc_two_d: str = this.freshTemp();
+            this.emit("  " + lc_two_d + " = call %MochaArray2D* @mocha_array2d_from_rows(%MochaArray* " + lc_final + ", i32 " + str(lc_inner_size) + ", i32 0)");
+            this.lc_last_inner_size = lc_size;
+            return this.exprResult(lc_two_d, "%MochaArray2D*");
+        };
+        this.lc_last_inner_size = lc_size;
         return this.exprResult(lc_final, "%MochaArray*");
     };
 
@@ -2108,6 +2134,20 @@ extend CodeGen {
 
         // 2D array read: element type from the variable or the field (T[][] -> T)
         var elem_llvm: str = "i32";
+        var fresh_2d_call: bool = false;
+        if (node.left.kind == "FunctionCall") {
+            if (node.left.left.kind == "Identifier") {
+                if (this.func_mocha_ret.has(node.left.left.value)) {
+                    var fr_t: str = this.func_mocha_ret.get(node.left.left.value); this.keep.push(fr_t);
+                    if (fr_t.length > 4) {
+                        if (fr_t.substring(fr_t.length - 4, fr_t.length - 1) == "[][]") {
+                            elem_llvm = this.toLLVMType(fr_t.substring(0, fr_t.length - 5));
+                            fresh_2d_call = true;
+                        };
+                    };
+                };
+            };
+        };
         var arr_mocha: str = this.assignTargetType(node.left);
         if (arr_mocha != "" && arr_mocha != "unknown") {
             var elem_mocha: str = this.extractElemMocha(this.extractElemMocha(arr_mocha));

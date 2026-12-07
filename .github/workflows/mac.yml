@@ -7,9 +7,9 @@ on:
       - 'mocha_*.py'
       - 'mocha_runtime.c'
       - 'hello_cpp.cpp'
-      - 'cpp_tests.mch'
+      - 'tests/ffi/cpp_tests.mch'
       - 'rust_ffi.rs'
-      - 'rust_ffi.mch'
+      - 'tests/ffi/rust_ffi.mch'
       - 'lib/**'
       - 'run_all.sh'
       - 'test_*.mch'
@@ -32,7 +32,7 @@ jobs:
       - name: Native code test (C++ FFI)
         if: always()
         timeout-minutes: 5
-        run: bash ./mocha execute cpp_tests.mch
+        run: bash ./mocha execute tests/ffi/cpp_tests.mch
       - name: Native code test (Rust FFI)
         if: always()
         timeout-minutes: 10
@@ -40,7 +40,7 @@ jobs:
           rm -f rust_ffi.a
           rustc --version
           rustc --crate-type staticlib -C panic=abort -O rust_ffi.rs -o rust_ffi.a
-          bash ./mocha execute rust_ffi.mch
+          bash ./mocha execute tests/ffi/rust_ffi.mch
 
   basics:
     if: github.event_name == 'workflow_dispatch'
@@ -60,23 +60,23 @@ jobs:
       - name: Use a library (stopwatch test)
         if: always()
         timeout-minutes: 5
-        run: bash ./mocha execute stopwatch_T.mch
+        run: bash ./mocha execute tests/stopwatch/stopwatch_T.mch
       - name: Native code test (Lua FFI)
         if: always()
         timeout-minutes: 5
-        run: bash ./mocha execute lua_ffi.mch
+        run: bash ./mocha execute tests/lua_ffi/lua_ffi.mch
       - name: Native code test (SQLite FFI)
         if: always()
         timeout-minutes: 5
-        run: bash ./mocha execute sqlite3_ffi.mch
+        run: bash ./mocha execute tests/ffi/sqlite3_ffi.mch
       - name: Native code test (Wren)
         if: always()
         timeout-minutes: 5
-        run: bash ./mocha execute wren_test.mch
+        run: bash ./mocha execute tests/wren/wren_test.mch
       - name: Native code test (Zig FFI)
         if: always()
         timeout-minutes: 10
-        run: bash ./mocha execute zig_test.mch
+        run: bash ./mocha execute tests/ffi/zig_test.mch
       - name: WebAssembly build (cape_demo)
         if: always()
         timeout-minutes: 10

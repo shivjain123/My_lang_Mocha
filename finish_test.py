@@ -33,6 +33,14 @@ def lines(path):
         res.extend(fix(x) for x in kept)
         fn.clear()
 
+    src_strs = set()                       # the source file name is baked into the IR: compare it as one fixed token
+    for i, x in enumerate(out):
+        m = re.match(r'^@\.str(\d+) = .*c"[^"]*\.mch\\00"', x)
+        if m:
+            src_strs.add(m.group(1))
+            out[i] = '@.str' + m.group(1) + ' = SOURCE_FILE_NAME'
+    out = [re.sub(r'\[\d+ x i8\](?=, ptr @\.str(\d+),)', lambda m: '[N x i8]' if m.group(1) in src_strs else m.group(0), x) for x in out]
+
     for l in out:                          # per function: drop dead flag temps, renumber the rest in order of appearance
         if l.startswith("define"):
             flush()

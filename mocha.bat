@@ -27,8 +27,8 @@ echo Usage:
 echo   mocha ^<file.mch^>                 Compile a file
 echo   mocha ^<file.mch^> --debug         Compile with debug output
 echo   mocha ^<file.mch^> --portable      Compile without -march=native, so it runs on older CPUs
-echo   mocha execute ^<file.mch^> --portable   Same, then run it
-echo   mocha execute ^<file.mch^>         Compile and run immediately
+echo   mocha execute ^<file.mch^> [args...]     Compile and run; the arguments go to the program
+echo   mocha execute ^<file.mch^> [args...] --portable   Same, with a portable build
 echo   mocha --lib ^<libfile.mch^>        Compile a library
 echo   mocha doc ^<file.mch^>             Generate documentation
 echo   mocha reverse ^<file.ll^> [-o out.mch] [--force]   Turn a compiled .ll back into Mocha source
@@ -71,23 +71,39 @@ if "%1"=="doc" (
     exit /b
 )
 
-if "%1"=="execute" (
-    set EXECFLAGS=
-    if "%3"=="--portable" set EXECFLAGS=--portable
-    python "%COMPILER%" "%~f2" "%CD%\%~n2" !EXECFLAGS!
-    if !errorlevel!==0 (
-        "%CD%\%~n2.exe"
-        set EXECEXIT=!errorlevel!
-        echo.
-        if !EXECEXIT!==0 (
-            echo ✅ Execution Done.
-        ) else (
-            echo ❌ Execution failed ^(exit code !EXECEXIT!^)
-        )
-        exit /b !EXECEXIT!
-    )
-    exit /b !errorlevel!
+if "%1"=="execute" goto :do_execute
+goto :after_execute
+
+:do_execute
+set EXEFILE=%~f2
+set EXENAME=%~n2
+set EXECFLAGS=
+set PROGARGS=
+shift
+shift
+:exec_args
+if "%~1"=="" goto :exec_run
+if "%~1"=="--portable" (
+    set EXECFLAGS=--portable
+) else (
+    set PROGARGS=!PROGARGS! "%~1"
 )
+shift
+goto :exec_args
+:exec_run
+python "%COMPILER%" "%EXEFILE%" "%CD%\%EXENAME%" !EXECFLAGS!
+if not !errorlevel!==0 exit /b !errorlevel!
+"%CD%\%EXENAME%.exe" !PROGARGS!
+set EXECEXIT=!errorlevel!
+echo.
+if !EXECEXIT!==0 (
+    echo ✅ Execution Done.
+) else (
+    echo ❌ Execution failed ^(exit code !EXECEXIT!^)
+)
+exit /b !EXECEXIT!
+
+:after_execute
 
 if "%1"=="--lib" (
     python "%COMPILER%" --lib "%~f2"

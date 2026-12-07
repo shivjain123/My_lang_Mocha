@@ -65,7 +65,7 @@ def to_llvm_type(mocha_type: str) -> str:
         return "%MochaSet*"
     if mocha_type == "dict":
         return "%MochaDict*"
-    if mocha_type == "lambda":
+    if mocha_type == "lambda" or mocha_type.startswith("lambda->"):
         return "i8*"
     if mocha_type in LLVM_TYPES:
         return LLVM_TYPES[mocha_type]
@@ -433,6 +433,10 @@ class CodeGen:
         if isinstance(node, IndexAccess):
             arr_mocha = self.infer_mocha_type(node.obj)
             return arr_mocha.replace("[]", "").strip()
+        if isinstance(node, FunctionCall) and isinstance(node.name, Identifier):
+            t = self.func_mocha_return_types.get(node.name.name, "")
+            if t:
+                return t
         return ""
     
     def resolve_lvalue_ptr(self, node):
@@ -3132,7 +3136,7 @@ class CodeGen:
             # Lambda invocation — pred(x) where pred is a bundle pointer
             if func_name in self.locals:
                 ptr, llvm_type = self.locals[func_name]
-                if self.local_mocha_types.get(func_name) == "lambda":
+                if str(self.local_mocha_types.get(func_name)).startswith("lambda"):
                     # Load the bundle pointer
                     bundle = self.fresh_temp()
                     self.emit(f"  {bundle} = load i8*, i8** {ptr}")
@@ -3193,6 +3197,16 @@ class CodeGen:
                         elif len(arg_types) >= 2:
                             call_ret = arg_types[0]
                         else:
+                            call_ret = "i8"
+
+                    lam_decl_rt = str(self.local_mocha_types.get(func_name))
+
+                    if lam_decl_rt.startswith("lambda->"):
+
+                        call_ret = to_llvm_type(lam_decl_rt[8:])
+
+                        if call_ret == "i1":
+
                             call_ret = "i8"
 
                     # Cast fn to correct signature and call

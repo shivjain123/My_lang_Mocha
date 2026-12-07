@@ -1171,6 +1171,10 @@ class TypeChecker {
                 if (this.symbols.decodeField(lam_encoded, 0) == "lambda") {
                     return "unknown";
                 };
+                var lam_full: str = this.symbols.decodeField(lam_encoded, 0);
+                if (lam_full.length > 8) {
+                    if (lam_full.substring(0, 7) == "lambda->") { return lam_full.substring(8, lam_full.length - 1); };
+                };
             };
         };
 
@@ -1889,7 +1893,7 @@ class TypeChecker {
             };
         };
         if (iterable_type.length >= 5) {
-            if (iterable_type.substring(0, 3) == "set<") {
+            if (iterable_type.substring(0, 3) == "set<" && node.flag1) {
                 elem_type = iterable_type.substring(4, iterable_type.length - 2);
                 node.type_str = elem_type;
                 this.symbols.pushScope();
@@ -1907,7 +1911,7 @@ class TypeChecker {
 
         if (elem_type == "") {
             if (iterable_type != "unknown" && iterable_type != "dict") {
-                this.addErrorAt("'for each' requires an array or set, got '" + iterable_type + "'", node);
+                this.addErrorAt("'for each' requires an array or set, got '" + iterable_type + "'. Use 'for each x in arr' for arrays or 'for each x in <s>' for sets.", node);
             };
             elem_type = "unknown";
         };
@@ -2529,8 +2533,23 @@ class TypeChecker {
         return this.tcTrim(after.substring(0, lp - 1));
     };
 
+    function mfArrow(s: str) -> int {
+        var depth: int = 0;
+        var i: int = 0;
+        while (i < s.length) {
+            var c: str = s.charAt(i);
+            if (c == "(") { depth = depth + 1; };
+            if (c == ")") {
+                depth = depth - 1;
+                if (depth == 0) { return this.tcFind(s, "->", i); };
+            };
+            i = i + 1;
+        };
+        return -1;
+    };
+
     function mfRetType(after: str) -> str {
-        var rp: int = this.tcFind(after, "->", 0);
+        var rp: int = this.mfArrow(after);
         if (rp < 0) { return ""; };
         if (rp + 2 > after.length - 1) { return ""; };
         var rest: str = this.tcTrim(after.substring(rp + 2, after.length - 1));

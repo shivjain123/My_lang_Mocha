@@ -239,9 +239,14 @@ def dollar_loss(s, sl):
     return '$' in sl and norm_dollar(s) == norm_dollar(sl)
 
 
+def vast_loss(s, sl):
+    # an int widened into a vast: 'var x: vast = n' and 'var x: vast = vast(n)' are the same IR (a sext of a loaded variable)
+    return ('vast(' in s or 'vast(' in sl) and re.sub(r'\bvast\((\w+)\)', r'\1', s).strip() == re.sub(r'\bvast\((\w+)\)', r'\1', sl).strip()
+
+
 known, other = [], []
 for f, name, items in mismatch_list:
-    lost = all(LOSS_OURS.search(s) or LOSS_SRC.search(re.sub(r'"(?:\\.|[^"\\])*"', '""', sl)) or norm_loss(s) == sl.strip() or default_loss(f, s, sl) or named_loss(s, sl) or dollar_loss(s, sl) for _, s, sl in items)
+    lost = all(LOSS_OURS.search(s) or LOSS_SRC.search(re.sub(r'"(?:\\.|[^"\\])*"', '""', sl)) or norm_loss(s) == sl.strip() or default_loss(f, s, sl) or named_loss(s, sl) or dollar_loss(s, sl) or vast_loss(s, sl) for _, s, sl in items)
     (known if lost else other).append((f, name, items))
 print(f"\n🟡 emitted but mismatched:     {len(other)}" + (f"   (+{len(known)} known losses, listed below)" if known else ""))
 

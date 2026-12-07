@@ -1,5 +1,17 @@
 import glob
 import sys, os, subprocess, shutil, io
+
+def _after_arrow(s):
+    # text after the '->' that follows the parenthesis closing the parameter list
+    depth = 0
+    for i, ch in enumerate(s):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return s[i:].split("->", 1)[1]
+    return s.split("->")[1]
 from typing import Optional, Set
 from mocha_lexer import Lexer, MochaLexError
 from mocha_parser import Parser, MochaParseError
@@ -75,7 +87,14 @@ CUDA_OBJ      = os.path.join(SCRIPT_DIR, "mocha_cuda_runtime.obj")
 CUDA_LIB_DIR  = r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3\lib\x64"
 NVCC_PATH     = "nvcc"
 MSVC_CL       = r"C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64\cl.exe"
-CLANG_RT_LIB  = r"C:\Program Files\LLVM\lib\clang\21\lib\windows\clang_rt.builtins-x86_64.lib"
+def _find_clang_rt():
+    """The newest LLVM install that has clang_rt.builtins; falls back to the LLVM 21 path."""
+    import glob
+    hits = sorted(glob.glob(r"C:\Program Files\LLVM\lib\clang\*\lib\windows\clang_rt.builtins-x86_64.lib"))
+    return hits[-1] if hits else r"C:\Program Files\LLVM\lib\clang\21\lib\windows\clang_rt.builtins-x86_64.lib"
+
+
+CLANG_RT_LIB  = _find_clang_rt()
 LUA_MSVC_LIB  = os.path.join(SCRIPT_DIR, "lua-5.5.0_Win64_dllw6_lib", "lua55_msvc.lib")
 
 import urllib.request, zipfile, tarfile, tempfile
@@ -206,7 +225,14 @@ def ensure_zig():
         shutil.rmtree(tmp, ignore_errors=True)
 
 if not CLANG_PATH:
-    print("❌ clang not found! Please install LLVM from https://llvm.org/releases/")
+    print("❌ clang not found! Mocha needs LLVM (tested with version 21).")
+    if IS_WINDOWS:
+        print("   Install it with:  winget install LLVM.LLVM")
+    elif sys.platform == "darwin":
+        print("   Install it with:  brew install llvm")
+    else:
+        print("   Install it with:  sudo apt install clang lld   (or your distribution's package manager)")
+    print("   Or download it from https://llvm.org/releases/")
     sys.exit(1)
 
 if not MINGW_GCC:
@@ -310,7 +336,7 @@ def load_lib_manifest(lib_name: str, lib_dir: str, type_checker: TypeChecker, al
         if line.startswith("function "):
             after_func = line[len("function "):]
             func_name  = after_func[:after_func.index("(")].strip()
-            ret_part   = after_func.split("->")[1].strip().rstrip(";").strip()
+            ret_part   = _after_arrow(after_func).strip().rstrip(";").strip()
             if " native " in ret_part:
                 ret_type = ret_part.split(" native ")[0].strip()
             else:
@@ -324,7 +350,7 @@ def load_lib_manifest(lib_name: str, lib_dir: str, type_checker: TypeChecker, al
         elif line.startswith("local function "):
             after_func = line[len("local function "):]
             func_name  = after_func[:after_func.index("(")].strip()
-            ret_type   = after_func.split("->")[1].strip().rstrip(";").strip()
+            ret_type   = _after_arrow(after_func).strip().rstrip(";").strip()
             key = f"{alias}.{func_name}" if alias else func_name
             try:
                 type_checker.symbols.declare(key, ret_type, is_function=True,
@@ -348,7 +374,7 @@ def load_lib_manifest(lib_name: str, lib_dir: str, type_checker: TypeChecker, al
             type_name  = parts[1]
             after_func = line[line.index("function ") + len("function "):]
             func_name  = after_func[:after_func.index("(")].strip()
-            ret_part   = after_func.split("->")[1].strip().rstrip(";").strip()
+            ret_part   = _after_arrow(after_func).strip().rstrip(";").strip()
             if " native " in ret_part:
                 ret_type = ret_part.split(" native ")[0].strip()
             else:
@@ -384,7 +410,7 @@ def load_lib_manifest(lib_name: str, lib_dir: str, type_checker: TypeChecker, al
             class_name = parts[0][6:].strip()
             after_func = parts[1]
             func_name  = after_func[:after_func.index("(")].strip()
-            ret_part   = after_func.split("->")[1].strip().rstrip(";").strip()
+            ret_part   = _after_arrow(after_func).strip().rstrip(";").strip()
             if " native " in ret_part:
                 ret_type = ret_part.split(" native ")[0].strip()
             else:
@@ -480,7 +506,7 @@ def register_lib_in_codegen(lib_name: str, lib_dir: str, codegen: CodeGen, alias
             return "%MochaDict*"
         if ptype.startswith("set<"):
             return "%MochaSet*"
-        if ptype == "lambda":
+        if ptype == "lambda" or ptype.startswith("lambda->"):
             return "i8*"
         if ptype in _tag_types_registry:
             return "i32"
@@ -542,13 +568,15 @@ def register_lib_in_codegen(lib_name: str, lib_dir: str, codegen: CodeGen, alias
             else:
                 actual_name = mangle_function_name(func_name)
 
-            ret_part = after_func.split("->")[1].strip().rstrip(";").strip()
+            ret_part = _after_arrow(after_func).strip().rstrip(";").strip()
             if " native " in ret_part:
                 ret_type = ret_part.split(" native ")[0].strip()
             else:
                 ret_type = ret_part
 
             llvm_ret = parse_llvm_type(ret_type, is_native=is_native_func)
+
+            codegen.func_mocha_return_types[func_name] = ret_type
 
             params_str  = after_func[after_func.index("(")+1:after_func.index(")")].strip()
             llvm_params = []
@@ -597,7 +625,7 @@ def register_lib_in_codegen(lib_name: str, lib_dir: str, codegen: CodeGen, alias
             type_name  = parts[1]
             after_func = line[line.index("function ") + len("function "):]
             func_name  = after_func[:after_func.index("(")].strip()
-            ret_part   = after_func.split("->")[1].strip().rstrip(";").strip()
+            ret_part   = _after_arrow(after_func).strip().rstrip(";").strip()
 
             # sanitize type_name for LLVM — [] is invalid in identifiers
             sanitized_type = type_name.replace("[]", "_arr").replace("[", "_").replace("]", "")
@@ -682,7 +710,7 @@ def register_lib_in_codegen(lib_name: str, lib_dir: str, codegen: CodeGen, alias
                 
             after_func = parts[1]
             func_name = after_func[:after_func.index("(")].strip()
-            ret_type = after_func.split("->")[1].strip().rstrip(";").strip()
+            ret_type = _after_arrow(after_func).strip().rstrip(";").strip()
             llvm_ret = parse_llvm_type(ret_type)
             method_key = f"{class_name}_{func_name}"
             codegen.method_return_types[method_key] = llvm_ret

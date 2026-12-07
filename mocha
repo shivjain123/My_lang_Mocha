@@ -13,8 +13,8 @@ show_help() {
     echo "  mocha <file.mch>                 Compile a file"
     echo "  mocha <file.mch> --debug         Compile with debug output"
     echo "  mocha <file.mch> --portable      Compile without -march=native, so it runs on older CPUs"
-    echo "  mocha execute <file.mch> --portable   Same, then run it"
-    echo "  mocha execute <file.mch>         Compile and run immediately"
+    echo "  mocha execute <file.mch> [args...]     Compile and run; the arguments go to the program"
+    echo "  mocha execute <file.mch> [args...] --portable   Same, with a portable build"
     echo "  mocha --lib <libfile.mch>        Compile a library"
     echo "  mocha doc <file.mch>             Generate documentation"
     echo "  mocha reverse <file.ll> [-o out.mch] [--force]   Turn a compiled .ll back into Mocha source"
@@ -68,11 +68,19 @@ fi
 if [ "$1" = "execute" ]; then
     INPUT="$(realpath "$2")"
     OUTPUT="$(dirname "$INPUT")/$(basename "$INPUT" .mch)"
+    shift 2
     EXEC_FLAGS=""
-    if [ "$3" = "--portable" ]; then EXEC_FLAGS="--portable"; fi
+    PROG_ARGS=()
+    for a in "$@"; do
+        if [ "$a" = "--portable" ]; then
+            EXEC_FLAGS="--portable"
+        else
+            PROG_ARGS+=("$a")
+        fi
+    done
     if python3 "$COMPILER" "$INPUT" "$OUTPUT" $EXEC_FLAGS; then
         set +e
-        "$OUTPUT"
+        "$OUTPUT" "${PROG_ARGS[@]}"
         EXEC_EXIT=$?
         set -e
         echo ""

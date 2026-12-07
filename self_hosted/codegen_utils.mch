@@ -51,6 +51,8 @@ class CodeGen {
     var class_mocha_fields:   HashTable;
     var class_parents:        HashTable;
     var method_return_types:  HashTable;
+    var func_mocha_ret:       HashTable;
+    var lc_last_inner_size:   int;
     var lib_functions:        HashTable;
     var ext_native_names:     HashTable;
     var lib_seen: HashTable;
@@ -105,6 +107,8 @@ class CodeGen {
         this.class_mocha_fields   = HashTable();
         this.class_parents        = HashTable();
         this.method_return_types  = HashTable();
+        this.func_mocha_ret       = HashTable();
+        this.lc_last_inner_size   = 4;
         this.lib_functions        = HashTable();
         this.ext_native_names     = HashTable();
         this.lib_seen = HashTable();
@@ -241,6 +245,7 @@ class CodeGen {
         if (mocha_type.contains("["))    { return "%MochaArray*"; };
         if (mocha_type == "dict")        { return "%MochaDict*"; };
         if (mocha_type == "lambda")      { return "i8*"; };
+        if (mocha_type.length > 8) { if (mocha_type.substring(0, 7) == "lambda->") { return "i8*"; }; };
         if (mocha_type == "int")         { return "i32"; };
         if (mocha_type == "vast")        { return "i64"; };
         if (mocha_type == "float")       { return "double"; };

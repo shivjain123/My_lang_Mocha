@@ -818,9 +818,24 @@ extend CodeGen {
         return out;
     };
 
+    function mchiArrow(s: str) -> int {
+        var depth: int = 0;
+        var i: int = 0;
+        while (i < s.length) {
+            var c: str = s.charAt(i);
+            if (c == "(") { depth = depth + 1; };
+            if (c == ")") {
+                depth = depth - 1;
+                if (depth == 0) { return this.mchiFind(s, "->", i); };
+            };
+            i = i + 1;
+        };
+        return -1;
+    };
+
     function registerMchiFunc(after: str, ext_type: str, lib_name: str) -> null {
         var lp: int = this.mchiFind(after, "(", 0);
-        var ap: int = this.mchiFind(after, "->", 0);
+        var ap: int = this.mchiArrow(after);
         if (lp < 1) { return; };
         if (ap < 0) { return; };
         if (ap + 2 > after.length - 1) { return; };
@@ -858,6 +873,8 @@ extend CodeGen {
             this.mchiAddDecl("declare " + llvm_ret + " @" + actual + "(" + p_llvm + ")");
             this.putMRT(fname, llvm_ret);
             this.putMRT(actual, llvm_ret);
+            this.keep.push(ret_type);
+            this.func_mocha_ret.put(fname, ret_type);
             return;
         };
 
@@ -981,7 +998,7 @@ extend CodeGen {
             if (cl_fn + 10 > rest.length - 1) { return; };
             var cm_after: str = rest.substring(cl_fn + 10, rest.length - 1);
             var cm_lp: int = this.mchiFind(cm_after, "(", 0);
-            var cm_ap: int = this.mchiFind(cm_after, "->", 0);
+            var cm_ap: int = this.mchiArrow(cm_after);
             if (cm_lp < 1) { return; };
             if (cm_ap < 0) { return; };
             if (cm_ap + 2 > cm_after.length - 1) { return; };

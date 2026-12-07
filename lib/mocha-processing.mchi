@@ -7,15 +7,15 @@
 
 local function c_print_err(msg: str) -> null;
 local function c_exit(code: int) -> null;
-function filter(arr: int[], pred: lambda) -> int[];
-function filterFloat(arr: float[], pred: lambda) -> float[];
-function filterStr(arr: str[], pred: lambda) -> str[];
-function map(arr: int[], transform: lambda) -> int[];
-function mapFloat(arr: float[], transform: lambda) -> float[];
-function mapStr(arr: str[], transform: lambda) -> str[];
-function reduce(arr: int[], combiner: lambda, init: int) -> int;
-function reduceFloat(arr: float[], combiner: lambda, init: float) -> float;
-function reduceStr(arr: str[], combiner: lambda, init: str) -> str;
+function filter(arr: int[], pred: lambda->bool) -> int[];
+function filterFloat(arr: float[], pred: lambda->bool) -> float[];
+function filterStr(arr: str[], pred: lambda->bool) -> str[];
+function map(arr: int[], transform: lambda->int) -> int[];
+function mapFloat(arr: float[], transform: lambda->float) -> float[];
+function mapStr(arr: str[], transform: lambda->str) -> str[];
+function reduce(arr: int[], combiner: lambda->int, init: int) -> int;
+function reduceFloat(arr: float[], combiner: lambda->float, init: float) -> float;
+function reduceStr(arr: str[], combiner: lambda->str, init: str) -> str;
 class StandardScaler;
 class StandardScaler field mean_val: float;
 class StandardScaler field std_val: float;

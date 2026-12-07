@@ -2,7 +2,7 @@
 
 Mocha is free to use, change and share. This page explains the one case
 where money is involved. If anything here seems to disagree with the
-LICENSE file, the LICENSE file wins.
+LICENSE file, the LICENSE file wins. I will follow the BDFL model.
 
 ## ✅ Free, no paperwork
 

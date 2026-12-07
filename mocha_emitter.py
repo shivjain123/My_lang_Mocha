@@ -1310,6 +1310,10 @@ def emit_function(fn, g):
             once(t, d)
             rt_, _ = operand(m.group(2))
             return rt_ + "[]", 9                   # t[0][] gives a row that the compiler casts to the class: the [] is what marks it in the source
+        if m and m.group(1) == "double" and m.group(3) == "i64":
+            once(t, d)
+            inner_, _pi = operand(m.group(2))
+            return f"vast({inner_})", 9             # vast(x) on a float is a bitcast double to i64 in the IR
         if m and m.group(1) == m.group(3) == "double":
             once(t, d)
             inner_, _pi = operand(m.group(2))
@@ -2163,6 +2167,11 @@ def emit_function(fn, g):
                     continue
                 name, rhs = var_name(ptr), value(m.group(2))
                 id_ = defs.get(m.group(2))
+                sxm_ = CAST_RE.match(id_.text) if id_ is not None and id_.text.startswith(("sext i32 ", "sitofp i32 ", "sitofp i64 ")) else None
+                sxd_ = defs.get(sxm_.group(1)) if sxm_ else None
+                if sxd_ is not None and sxd_.op == "load":
+                    assert id_ is not None
+                    rhs = f"{'vast' if id_.text.startswith('sext') else 'float'}({rhs})"          # a variable widened into a vast slot is an explicit vast(x); a widened literal is 'add i32 0, N', not a load
                 ib_ = BIN_RE.match(id_.text) if id_ is not None else None
                 il_ = defs.get(ib_.group(3)) if ib_ else None
                 ilm_ = LOAD_RE.match(il_.text) if il_ is not None else None

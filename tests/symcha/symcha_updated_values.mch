@@ -22,8 +22,8 @@ function main(didLoad) -> null {
     print("(-2)^3 eval: ", sym_eval(pow_e(num(-2.0), num(3.0)), "x", 0.0), "\n");   // -8
 
     print("--- #11 lagrange (valid call) ---", "\n");
-    var xs: float[3] = alloc float[3];
-    var ys: float[3] = alloc float[3];
+    var xs: float[] = alloc float[3];
+    var ys: float[] = alloc float[3];
     xs[0] = 0.0; xs[1] = 1.0; xs[2] = 2.0;
     ys[0] = 1.0; ys[1] = 2.0; ys[2] = 5.0;
     print("lagrange: ", sym_print(sym_lagrange(xs, ys, 3, "x")), "\n");   // x² + 1

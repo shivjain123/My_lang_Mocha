@@ -894,6 +894,10 @@ extend CodeGen {
         };
 
         var call_ret: str = "i8";
+        var lam_lt: str = this.getLocalMochaType(func_name); this.keep.push(lam_lt);
+        var lam_typed: bool = false;
+        if (lam_lt.length > 8) { if (lam_lt.substring(0, 7) == "lambda->") { lam_typed = true; }; };
+        if (lam_typed) { want = lam_lt.substring(8, lam_lt.length - 1); this.keep.push(want); };
         var is_pred: bool = func_name == "pred" || func_name == "predicate" || func_name == "condition" || func_name == "filter" || func_name == "test";
         var is_xform: bool = func_name == "transform" || func_name == "mapper" || func_name == "fn" || func_name == "func" || func_name == "f";
         if (want == "float") {
@@ -939,6 +943,7 @@ extend CodeGen {
         if (this.hasLocal(node.left.value)) {
             var lc_mt: str = this.getLocalMochaType(node.left.value); this.keep.push(lc_mt);
             if (lc_mt == "lambda") { return this.genLambdaCall(node, node.left.value); };
+            if (lc_mt.length > 8) { if (lc_mt.substring(0, 7) == "lambda->") { return this.genLambdaCall(node, node.left.value); }; };
         };
         var func_name: str = node.left.value;
         var tmp:       str = this.freshTemp();

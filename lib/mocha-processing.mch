@@ -25,7 +25,7 @@ License: Mocha License v1.0 (see LICENSE)
 local function c_print_err(msg: str) -> null native mocha_print_stderr;
 local function c_exit(code: int) -> null native mocha_exit;
 
-function filter(arr: int[], pred: lambda) -> int[] {
+function filter(arr: int[], pred: lambda -> bool) -> int[] {
     var result: int[] = [];
     for each x in arr {
         if (pred(x)) {
@@ -35,7 +35,7 @@ function filter(arr: int[], pred: lambda) -> int[] {
     return result;
 };
 
-function filterFloat(arr: float[], pred: lambda) -> float[] {
+function filterFloat(arr: float[], pred: lambda -> bool) -> float[] {
     var result: float[] = [];
     for each x in arr {
         if (pred(x)) {
@@ -45,7 +45,7 @@ function filterFloat(arr: float[], pred: lambda) -> float[] {
     return result;
 };
 
-function filterStr(arr: str[], pred: lambda) -> str[] {
+function filterStr(arr: str[], pred: lambda -> bool) -> str[] {
     var result: str[] = [];
     for each x in arr {
         if (pred(x)) {
@@ -55,7 +55,7 @@ function filterStr(arr: str[], pred: lambda) -> str[] {
     return result;
 };
 
-function map(arr: int[], transform: lambda) -> int[] {
+function map(arr: int[], transform: lambda -> int) -> int[] {
     var result: int[] = [];
     for each x in arr {
         var val: int = int(transform(x));
@@ -64,7 +64,7 @@ function map(arr: int[], transform: lambda) -> int[] {
     return result;
 };
 
-function mapFloat(arr: float[], transform: lambda) -> float[] {
+function mapFloat(arr: float[], transform: lambda -> float) -> float[] {
     var result: float[] = [];
     for each x in arr {
         result.push(transform(x));
@@ -72,7 +72,7 @@ function mapFloat(arr: float[], transform: lambda) -> float[] {
     return result;
 };
 
-function mapStr(arr: str[], transform: lambda) -> str[] {
+function mapStr(arr: str[], transform: lambda -> str) -> str[] {
     var result: str[] = [];
     for each x in arr {
         result.push(transform(x));
@@ -80,7 +80,7 @@ function mapStr(arr: str[], transform: lambda) -> str[] {
     return result;
 };
 
-function reduce(arr: int[], combiner: lambda, init: int) -> int {
+function reduce(arr: int[], combiner: lambda -> int, init: int) -> int {
     var acc: int = init;
     for each x in arr {
         acc = int(combiner(acc, x));
@@ -88,7 +88,7 @@ function reduce(arr: int[], combiner: lambda, init: int) -> int {
     return acc;
 };
 
-function reduceFloat(arr: float[], combiner: lambda, init: float) -> float {
+function reduceFloat(arr: float[], combiner: lambda -> float, init: float) -> float {
     var acc: float = init;
     for each x in arr {
         acc = float(combiner(acc, x));
@@ -96,7 +96,7 @@ function reduceFloat(arr: float[], combiner: lambda, init: float) -> float {
     return acc;
 };
 
-function reduceStr(arr: str[], combiner: lambda, init: str) -> str {
+function reduceStr(arr: str[], combiner: lambda -> str, init: str) -> str {
     var acc: str = init;
     for each x in arr {
         acc = str(combiner(acc, x));

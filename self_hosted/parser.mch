@@ -278,6 +278,11 @@ class Parser {
             return "set<" + inner_type + ">";
         } else if (this.check(TokenType.LAMBDA)) {
             this.advance();
+            if (this.check(TokenType.ARROW)) {
+                this.advance();
+                var lam_rt: str = this.parse_type_str();
+                return "lambda->" + lam_rt;
+            };
             return "lambda";
         } else if (this.check(TokenType.TYPE_INT) || this.check(TokenType.TYPE_VAST) || this.check(TokenType.TYPE_FLOAT) || this.check(TokenType.TYPE_STR) || this.check(TokenType.TYPE_BOOL) || this.check(TokenType.NULL) || this.check(TokenType.IDENTIFIER) || this.check(TokenType.CONST_IDENT)) {
             var tok: Token = this.current();
@@ -427,8 +432,9 @@ class Parser {
         
         // for each loop
         if (this.check(TokenType.EACH)) {
+            var each_tok: Token = this.current();
             this.advance(); // consume 'each'
-            var node: ASTNode = this.make_node("ForEachLoop");
+            var node: ASTNode = this.make_node_at("ForEachLoop", each_tok);
             var var_tok: Token = this.expect(TokenType.IDENTIFIER, "Expected variable name after 'each'");
             node.value = var_tok.value;
             this.expect(TokenType.IN, "Expected 'in' after variable name");

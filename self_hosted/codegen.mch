@@ -173,6 +173,7 @@ extend CodeGen {
             if (node.kind == "FunctionDecl" || node.kind == "MethodDecl") {
                 var ret_llvm: str = this.toLLVMType(node.type_str);
                 this.putMRT(node.value, ret_llvm);
+                if (node.kind == "FunctionDecl") { this.keep.push(node.type_str); this.func_mocha_ret.put(node.value, node.type_str); };
                 // check for didLoad
                 var dli: int = 0;
                 while (dli < node.params.length) {
