@@ -2175,7 +2175,7 @@ def emit_function(fn, g):
                 ib_ = BIN_RE.match(id_.text) if id_ is not None else None
                 il_ = defs.get(ib_.group(3)) if ib_ else None
                 ilm_ = LOAD_RE.match(il_.text) if il_ is not None else None
-                if ptr in declared and ib_ and ib_.group(1) in ("add", "sub") and ib_.group(2) == "i32" \
+                if ptr in declared and ib_ and ib_.group(1) in ("add", "sub") and ib_.group(2) in ("i32", "i64") \
                         and ib_.group(4) == "1" and ilm_ and ilm_.group(3) == ptr:
                     entries.append((cur, "stmt", f"{name}{'++' if ib_.group(1) == 'add' else '--'};", ind))   # an immediate 1 is i++ / i--: i = i + 1 builds a literal temp first
                 elif ptr in declared:
@@ -2625,7 +2625,7 @@ def norm(s: str) -> str:
     s = s.replace(',newLine=false', '')  # print(x) and print(x, newLine=false) are the same IR
     s = re.sub(r'\.(sin|cos|tan)\(mes=', r'.\1(', s)   # mes=RAD and plain RAD are the same IR
     s = re.sub(r'\b(\d+)\.0im', r'\1im', s)            # 1.0im and 1im are the same IR
-    s = re.sub(r'(?<![\w.])sort\(([\w.]+)\);', r'\1.sort();', s)   # sort(a) and a.sort() are the same IR
+    s = re.sub(r'(?<![\w.])sort\(([\w.]+(?:\([^()]*\))?)\);', r'\1.sort();', s)   # sort(a) and a.sort() are the same IR
     s = re.sub(r'^(?:private|public)function', 'function', s)    # visibility is not in the IR
     s = s.replace(')->null{', '){')           # the source sometimes omits -> null
     s = re.sub(r'\.rows\b', '.length', s)     # 2D arrays: .rows and .length are the same IR

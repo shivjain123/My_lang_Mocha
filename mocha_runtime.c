@@ -307,7 +307,6 @@
     #include <setjmp.h>
     #include <signal.h>
 #endif
-#include <limits.h>
 
 #ifdef _WIN32
     #include <windows.h>
@@ -3075,27 +3074,33 @@ void* mocha_rand_seed(int32_t seed) {
  * Linux/macOS:    getrandom() (Linux 3.17+) / getentropy() (macOS 10.12+)
  * ============================================================ */
 
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static void crypto_fail(const char* what) {
+    fprintf(stderr, "mocha: OS entropy source failed (%s)\n", what);
+    abort();   // failures loud, never silent
+}
+
 #ifdef _WIN32
     #include <bcrypt.h>
     #pragma comment(lib, "bcrypt.lib")
 
     static void crypto_random_bytes(void* buf, size_t n) {
-        BCryptGenRandom(NULL, (PUCHAR)buf, (ULONG)n, BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+        if (BCryptGenRandom(NULL, (PUCHAR)buf, (ULONG)n,
+                            BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0)
+            crypto_fail("BCryptGenRandom");
     }
 
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) || defined(MOCHA_WASM)
     #include <sys/random.h>
 
     static void crypto_random_bytes(void* buf, size_t n) {
-        getentropy(buf, n);   // blocks until entropy available, never fails on macOS 10.12+
-    }
-
-#elif defined(MOCHA_WASM)
-    static void crypto_random_bytes(void* buf, size_t n) {
         unsigned char* p = (unsigned char*)buf;
         while (n > 0) {
-            size_t chunk = n > 256 ? 256 : n;   // getentropy allows 256 bytes max per call
-            getentropy(p, chunk);
+            size_t chunk = n > 256 ? 256 : n;   // getentropy max per call
+            if (getentropy(p, chunk) != 0) crypto_fail("getentropy");
             p += chunk;
             n -= chunk;
         }
@@ -3106,34 +3111,43 @@ void* mocha_rand_seed(int32_t seed) {
     #include <sys/random.h>
 
     static void crypto_random_bytes(void* buf, size_t n) {
-        ssize_t got = getrandom(buf, n, 0);  // 0 = block until ready
-        (void)got;
+        unsigned char* p = (unsigned char*)buf;
+        while (n > 0) {
+            ssize_t got = getrandom(p, n, 0);   // 0 = block until ready
+            if (got < 0) {
+                if (errno == EINTR) continue;
+                crypto_fail("getrandom");
+            }
+            p += got;
+            n -= (size_t)got;
+        }
     }
-
 #endif
 
-/* ── All functions below are now platform-agnostic ── */
+// uniform in [0, n), no modulo bias; n == 0 means the full 64-bit range
+// (same convention as mocha_rng_below)
+static uint64_t crypto_below(uint64_t n) {
+    uint64_t r;
+    if (n == 0) { crypto_random_bytes(&r, sizeof r); return r; }
+    uint64_t threshold = (0 - n) % n;   // 2^64 mod n
+    do { crypto_random_bytes(&r, sizeof r); } while (r < threshold);
+    return r % n;
+}
+
+/* ── All functions below are platform-agnostic ── */
 
 int mocha_bcrypt_rand_int(int min, int max) {
-    if (min >= max) return min;
-    unsigned int range = (unsigned int)(max - min + 1);
-    unsigned int limit = UINT_MAX - (UINT_MAX % range);
-    unsigned int raw;
-    do {
-        crypto_random_bytes(&raw, sizeof(raw));
-    } while (raw >= limit);
-    return min + (int)(raw % range);
+    if (max < min) { int t = min; min = max; max = t; }   // match mocha_rand_int
+    uint64_t range = (uint64_t)((int64_t)max - (int64_t)min) + 1;
+    return (int)((int64_t)min + (int64_t)crypto_below(range));
 }
 
 int64_t mocha_bcrypt_rand_vast(int64_t min, int64_t max) {
-    if (min >= max) return min;
-    uint64_t range = (uint64_t)(max - min + 1);
-    uint64_t limit = UINT64_MAX - (UINT64_MAX % range);
-    uint64_t raw;
-    do {
-        crypto_random_bytes(&raw, sizeof(raw));
-    } while (raw >= limit);
-    return min + (int64_t)(raw % range);
+    if (max < min) { int64_t t = min; min = max; max = t; }
+    // unsigned wraparound is well-defined: the full int64 span gives range == 0,
+    // which crypto_below treats as "full 64-bit range". Do not "fix" this.
+    uint64_t range = (uint64_t)max - (uint64_t)min + 1;
+    return (int64_t)((uint64_t)min + crypto_below(range));
 }
 
 double mocha_bcrypt_rand_float(double min, double max) {
@@ -3151,16 +3165,16 @@ double mocha_bcrypt_rand_unit() {
 
 const char* mocha_bcrypt_rand_ints(int min, int max, int count) {
     if (count <= 0 || count > 10000) return "";
-    static _Thread_local char buf[131072];
-    buf[0] = '\0';
-    int pos = 0;
+    if (max < min) { int t = min; min = max; max = t; }
+    // worst case: 11 chars + '|' = 12 per value
+    _Static_assert(10000 * 12 + 1 <= 131072, "rand_ints buffer too small");
+    static _Thread_local char buf[131072];   // _Thread_local: RC can't own a heap buffer yet
+    uint64_t range = (uint64_t)((int64_t)max - (int64_t)min) + 1;
+    size_t pos = 0;
     for (int i = 0; i < count; i++) {
-        unsigned int raw = 0;
-        crypto_random_bytes(&raw, sizeof(raw));
-        int range = max - min + 1;
-        int val = min + (int)(raw % (unsigned int)range);
-        pos += snprintf(buf + pos, sizeof(buf) - pos,
-                       i < count-1 ? "%d|" : "%d", val);
+        int val = (int)((int64_t)min + (int64_t)crypto_below(range));
+        pos += (size_t)snprintf(buf + pos, sizeof(buf) - pos,
+                                i < count - 1 ? "%d|" : "%d", val);
     }
     return buf;
 }
