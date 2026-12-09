@@ -2521,6 +2521,29 @@ void mocha_sort_str(MochaArray *arr) {
         merge_sort_str((char **)arr->data, 0, arr->length - 1);
 }
 
+/* ---- DESCENDING: sort ascending, then reverse in place ----
+ * Ties are indistinguishable for int/vast/float/str/bool, so no stability concerns.
+ * The reversal swaps whole elements byte-wise at elem_size strides, so one
+ * helper serves every element type (including bool's strided layout). */
+
+static void reverse_array_inplace(MochaArray *arr) {
+    int32_t n = arr->length;
+    if (n < 2) return;
+    size_t es = (size_t)arr->elem_size;
+    char *base = (char *)arr->data;
+    for (int32_t i = 0, j = n - 1; i < j; i++, j--) {
+        char *p = base + (size_t)i * es;
+        char *q = base + (size_t)j * es;
+        for (size_t b = 0; b < es; b++) {
+            char t = p[b]; p[b] = q[b]; q[b] = t;
+        }
+    }
+}
+
+void mocha_reverse_if(MochaArray *arr, int8_t flag) {
+    if (flag) reverse_array_inplace(arr);
+}
+
 /* ============================================================
  * SIMPLE COMPARATOR — no closure, plain function pointer
  *

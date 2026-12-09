@@ -1119,6 +1119,7 @@ class CodeGen:
                 "declare void @mocha_sort_str(%MochaArray*)",
                 "declare void @mocha_sort_vast(%MochaArray*)",
                 "declare void @mocha_sort_bool(%MochaArray*)",
+                "declare void @mocha_reverse_if(%MochaArray*, i8)",
                 "declare void @mocha_sort_int_cmp(%MochaArray*, i8 (i8*, i8*)*)",
                 "declare void @mocha_sort_float_cmp(%MochaArray*, i8 (i8*, i8*)*)",
                 "declare void @mocha_sort_str_cmp(%MochaArray*, i8 (i8*, i8*)*)",
@@ -2097,7 +2098,7 @@ class CodeGen:
         # ---------------- BUILT-INS ---------------- #
 
         if member == "sort":
-            # a.sort() / a.sort(cmp): same code path as the free function sort(a) / sort(a, cmp)
+            # a.sort() / a.sort(cmp) / a.sort(reverse=...): same code path as the free function sort(a, ...)
             sort_call = type("SortCall", (), {})()
             recv = getattr(getattr(node, "name", None), "obj", None)
             sort_call.args = [recv] + list(node.args) # type: ignore
@@ -2105,6 +2106,8 @@ class CodeGen:
             sort_call.col = node.col # type: ignore
             sort_args = [(arr_reg, "%MochaArray*")]
             for a in node.args:
+                if isinstance(a, Assignment):
+                    continue   # named args (reverse=...) are read inside gen_sort
                 sort_args.append(self.gen_expr(a))
             return self.gen_sort(sort_args, sort_call)
 
@@ -3625,6 +3628,18 @@ class CodeGen:
     # Sorting (Merge+Select, N=16)!
     # -------------------------------------------------------
 
+    @staticmethod
+    def _assign_parts(a):
+        """(name, value_node) of a named-arg Assignment, whatever the AST shape is."""
+        t = getattr(a, "target", None)
+        if t is None:
+            t = getattr(a, "name", None)
+        name = t if isinstance(t, str) else getattr(t, "name", None)
+        value = getattr(a, "value", None)
+        if value is None:
+            value = getattr(a, "expr", None)
+        return name, value
+
     def gen_sort(self, args: list, node) -> tuple:
         if not args:
             return ("void", "void")
@@ -3674,6 +3689,24 @@ class CodeGen:
                 node.line, node.col
             )
 
+        # named arg: reverse=<bool expr>
+        reverse_arg = None
+        for a in node.args[1:]:
+            if isinstance(a, Assignment):
+                aname, avalue = self._assign_parts(a)
+                if aname != "reverse":
+                    raise MochaCodeGenError(
+                        f"sort() has no named argument '{aname}' (only 'reverse')",
+                        node.line, node.col
+                    )
+                reverse_arg = avalue
+        if has_lambda and reverse_arg is not None:
+            raise MochaCodeGenError(
+                "sort() takes either a comparator or reverse=..., not both "
+                "(a comparator already decides the order)",
+                node.line, node.col
+            )
+
         if has_lambda:
             bundle_reg, _ = args[1]
             bundle_cast = self.fresh_temp()
@@ -3681,6 +3714,18 @@ class CodeGen:
             self.emit(f"  call void @{sort_env_fn}(%MochaArray* {arr_reg}, %MochaClosureBundle* {bundle_cast})")
         else:
             self.emit(f"  call void @{sort_fn}(%MochaArray* {arr_reg})")
+            if reverse_arg is not None:
+                rreg, rtyp = self.gen_expr(reverse_arg)
+                if rtyp == "i1":
+                    widened = self.fresh_temp()
+                    self.emit(f"  {widened} = zext i1 {rreg} to i8")
+                    rreg = widened
+                elif rtyp != "i8":
+                    raise MochaCodeGenError(
+                        f"sort() argument 'reverse' must be a bool (got LLVM type {rtyp})",
+                        node.line, node.col
+                    )
+                self.emit(f"  call void @mocha_reverse_if(%MochaArray* {arr_reg}, i8 {rreg})")
 
         return ("void", "void")
     

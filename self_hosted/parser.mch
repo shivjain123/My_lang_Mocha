@@ -428,6 +428,7 @@ class Parser {
     };
 
     function parse_for() -> ASTNode {
+        var for_tok: Token = this.current();
         this.advance(); // consume 'for'
         
         // for each loop
@@ -457,7 +458,7 @@ class Parser {
         };
 
         // regular for loop
-        var node: ASTNode = this.make_node("ForLoop");
+        var node: ASTNode = this.make_node_at("ForLoop", for_tok);
         this.expect(TokenType.LPAREN, "Expected '(' after 'for'");
         node.left = this.parse_statement();   // init
         node.condition = this.parse_expression();

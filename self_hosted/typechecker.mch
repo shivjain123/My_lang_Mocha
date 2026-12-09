@@ -829,6 +829,18 @@ class TypeChecker {
         if (obj_type == "unknown") {
             return "unknown";
         };
+        // Module alias constant: mm.PI (the object is an import alias, not a value)
+        if (obj_type == "module" && node.left.kind == "Identifier") {
+            var mo_alias: str = node.left.value;
+            var mo_key: str = mo_alias + "." + member;
+            var mo_enc: str = this.symbols.lookupEncoded(mo_key);
+            if (mo_enc == "") {
+                if (this.symbols.isConst(member)) { mo_enc = this.symbols.lookupEncoded(member); };
+            };
+            if (mo_enc != "") { return this.symbols.decodeField(mo_enc, 0); };
+            this.addErrorAt("'" + mo_alias + "' has no member '" + member + "'", node);
+            return "unknown";
+        };
 
         // Dict built-ins
         if (obj_type == "dict") {
@@ -1818,6 +1830,46 @@ class TypeChecker {
         };
     };
 
+    function canLeaveList(arr: ASTNode[]) -> bool {
+        var cl_i: int = 0;
+        while (cl_i < arr.length) {
+            if (this.canLeaveLoop(arr[cl_i])) { return true; };
+            cl_i = cl_i + 1;
+        };
+        return false;
+    };
+
+    function canLeaveLoop(n: ASTNode) -> bool {
+        if (n == null) { return false; };
+        if (n.kind == "BreakStmt" || n.kind == "ReturnStmt" || n.kind == "FailStmt") { return true; };
+        if (n.kind == "FunctionCall") {
+            if (n.left != null) {
+                if (n.left.kind == "Identifier") {
+                    if (n.left.value == "c_exit" || n.left.value == "exit") { return true; };
+                };
+            };
+        };
+        if (this.canLeaveLoop(n.left)) { return true; };
+        if (this.canLeaveLoop(n.right)) { return true; };
+        if (this.canLeaveLoop(n.condition)) { return true; };
+        if (this.canLeaveList(n.body)) { return true; };
+        if (this.canLeaveList(n.children)) { return true; };
+        if (this.canLeaveList(n.params)) { return true; };
+        if (this.canLeaveList(n.args)) { return true; };
+        if (this.canLeaveList(n.else_body)) { return true; };
+        if (this.canLeaveList(n.else_ifs)) { return true; };
+        if (this.canLeaveList(n.cases)) { return true; };
+        return false;
+    };
+
+    function checkInfiniteLoop(node: ASTNode, kind: str) -> null {
+        if (node.condition == null) { return; };
+        if (node.condition.kind != "BoolLiteral") { return; };
+        if (node.condition.bool_val == false) { return; };
+        if (this.canLeaveList(node.body)) { return; };
+        this.addErrorAt("Infinite loop: '" + kind + " (true)' has no break, return, fail or exit inside it, so it can never end", node);
+    };
+
     function checkWhile(node: ASTNode) -> null {
         this.loop_depth += 1;
         var cond_type: str = this.checkExpr(node.condition);
@@ -1825,6 +1877,7 @@ class TypeChecker {
             this.addErrorAt("While condition must be bool, got '" + cond_type + "'", node);
         };
         this.checkBlock(node.body);
+        this.checkInfiniteLoop(node, "while");
         this.loop_depth -= 1;
     };
 
@@ -1835,6 +1888,7 @@ class TypeChecker {
         if (cond_type != "bool") {
             this.addErrorAt("Do-while condition must be bool, got '" + cond_type + "'", node);
         };
+        this.checkInfiniteLoop(node, "do-while");
         this.loop_depth -= 1;
     };
 
@@ -1876,6 +1930,7 @@ class TypeChecker {
         this.checkExpr(node.right);
 
         this.checkStmtList(node.body);
+        this.checkInfiniteLoop(node, "for");
 
         this.symbols.popScope();
         this.loop_depth -= 1;

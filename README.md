@@ -16,6 +16,9 @@ It is **source-available**, also called as **fair-source**.
 > **Status:** Mocha is under active development. Syntax and libraries can
 > still change between versions.
 
+> **Documentation:** the full language reference is the
+> [Mocha specification (v1.9)](Specs%20of%20Mocha/Mocha_spec_v1.9.docx).
+
 ## ✨ A first look
 
 ```mocha
@@ -156,8 +159,9 @@ Julia, and it does not need a JIT warm-up.
 | `mocha-lua`, `mocha-wren`, `mocha-sqlite` | Embedded Lua, Wren and SQLite |
 | `mocha-ptr` | Raw array addresses for native code |
 
-**Editor support.** Install **Mocha Language** for VS Code (publisher
-`shiv-jain`). Syntax highlighting and 23 snippets work on their own. For
+**Editor support.** Install **Mocha (.mch) Lang** for VS Code from the
+[Marketplace](https://marketplace.visualstudio.com/items?itemName=shiv-jain.mocha-language)
+(publisher `shiv-jain`). Syntax highlighting and 23 snippets work on their own. For
 diagnostics, go-to-definition and signature help, set `mocha.installPath`
 to the path of `mocha_lsp.py`, and `mocha.pythonPath` if your Python is
 not called `python`.
@@ -205,6 +209,25 @@ Mocha is what CoffeeScript wanted to be — but CoffeeScript transpiled to JS an
   Kotlin, practical like Go, and cute like Lua.
 
 Core principle: **failures are loud, never silent.**
+
+## 🤝 Built with
+
+Mocha stands on the work of other projects, and it would not exist without them.
+
+* **Python** runs the compiler: the lexer, parser, type checker and code
+  generator are written in it.
+* **C** is the language of the runtime: strings, arrays, dictionaries,
+  reference counting, exceptions and the C-side wrappers for the libraries.
+* **LLVM and Clang** turn Mocha's LLVM IR into native machine code.
+* **Zig** (`zig cc`) builds the WebAssembly output and the Zig FFI.
+* **CUDA and cuBLAS** power the GPU backend of `mocha-neuron`.
+* **Lua** (5.5.0), **Wren** (0.4.0) and **SQLite** (3.51.3) are embedded and
+  shipped with Mocha.
+* **C, C++, Rust, Zig, D, Fortran and Nim** can be linked into a Mocha
+  program through `// mocha-native:`, so Mocha works as part of a larger
+  ecosystem and not as an island.
+
+Their licences are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 ## 📜 License
 

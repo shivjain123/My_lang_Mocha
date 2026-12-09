@@ -64,3 +64,24 @@ The Zig toolchain is MIT licensed. The bundled libc and runtime pieces
 under `zig-lib` (glibc, mingw-w64, WASI libc, libc++, libc++abi,
 libunwind, libtsan) keep their own license files inside their folders,
 which are left untouched.
+
+## Credits
+
+Mocha is built on the work of other projects. The ones above ship with
+Mocha and are covered by their licences. The ones below are used to build and
+run Mocha, but are not shipped with it. Users install them separately.
+
+* **Python** runs the compiler: the lexer, parser, type checker and code
+  generator.
+* **C** is the language of the runtime: strings, arrays, dictionaries,
+  reference counting, exceptions and the wrappers around the libraries.
+* **LLVM and Clang** turn the LLVM IR that Mocha writes into native machine
+  code.
+* **Zig** (`zig cc`) builds Mocha's WebAssembly output and the Zig FFI.
+* **CUDA and cuBLAS** power the GPU backend of `mocha-neuron`.
+* **C, C++, Rust, D, Fortran and Nim** code can be linked into a Mocha
+  program through `// mocha-native:`, so Mocha works as part of a larger
+  ecosystem.
+
+Lua, Wren and SQLite are embedded and shipped with Mocha. Their licences are
+given in full above.

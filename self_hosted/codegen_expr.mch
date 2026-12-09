@@ -640,6 +640,18 @@ extend CodeGen {
 
     function genMemberAccess(node: ASTNode) -> str {
         if (node.left.kind == "Identifier") {
+            if (this.hasLocal(node.left.value) == false && this.global_ptrs.has(node.left.value) == false && this.lib_consts.has(node.value)) {
+                var mc_tag_key: str = node.left.value + "." + node.value;
+                this.keep.push(mc_tag_key);
+                if (this.global_ptrs.has(mc_tag_key) == false) {
+                    var mc_alias_n: ASTNode = ASTNode();
+                    mc_alias_n.kind = "Identifier";
+                    mc_alias_n.value = node.value;
+                    return this.genIdentifier(mc_alias_n);
+                };
+            };
+        };
+        if (node.left.kind == "Identifier") {
             var ma_key: str = node.left.value + "." + node.value;
             this.keep.push(ma_key);
             if (this.hasLocal(node.left.value) == false) {

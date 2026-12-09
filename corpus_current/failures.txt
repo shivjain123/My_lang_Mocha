@@ -1,27 +1,9 @@
 
-dict_cycle_test
-      Γ£à No imports
-    Step 3: Type Checking...
-      Γ¥î Type errors found:
-         MochaTypeError at line 10, col 5: Cannot store dict 'd' inside itself. That creates a cycle, and printing or releasing it would never end
-
 examples__diagonalise
     Step 3: Type Checking...
       Γ¥î Type errors found:
          MochaTypeError at line 10, col 5: Type mismatch in declaration of 'evals': declared as 'float[]' but value is 'Complex[]'
          MochaTypeError at line 11, col 5: Type mismatch in declaration of 'evecs': declared as 'float[][]' but value is 'Complex[][]'
-
-file_test
-    Step 3: Type Checking...
-      Γ£à Type check passed
-    Step 4: Code Generation...
-      Γ¥î MochaCodeGenError at line 3, col 27: File has no method 'readine'
-
-lsp_mini_test
-    Step 1: Lexing...
-      Γ£à 18 tokens
-    Step 2: Parsing...
-    MochaParseError at line 2, col 24: Expected a type annotation here (e.g. int, float, str, bool, or a class name). Got '' (EOF)
 
 self_hosted__ast
       Γ£à No imports
@@ -155,12 +137,6 @@ test_co
       Γ¥î Type errors found:
          MochaTypeError at line 3, col 5: 'a' is a 2D array ('int[][]') and cannot be initialised with an empty '[]'. Write an empty 2D array as [[]] (one empty row) or alloc int[0][0].
 
-test_correct_line
-      Γ£à No imports
-    Step 3: Type Checking...
-      Γ¥î Type errors found:
-         MochaTypeError at line 3, col 11: Cannot use '+' on type 'str'. Arithmetic requires int or float
-
 test_cp
       Γ£à No imports
     Step 3: Type Checking...
@@ -280,6 +256,30 @@ test_ny
       Γ¥î // mocha-native: is not supported together with CUDA (mocha-neuron GPU) programs yet.
          The CUDA link path builds its own objects, so your native files would be ignored.
 
+tests__lang__io__file_test
+    Step 3: Type Checking...
+      Γ£à Type check passed
+    Step 4: Code Generation...
+      Γ¥î MochaCodeGenError at line 3, col 27: File has no method 'readine'
+
+tests__lang__lsp_mini_test
+    Step 1: Lexing...
+      Γ£à 18 tokens
+    Step 2: Parsing...
+    MochaParseError at line 2, col 24: Expected a type annotation here (e.g. int, float, str, bool, or a class name). Got '' (EOF)
+
+tests__lang__numbers__vast_check
+    Step 3: Type Checking...
+      Γ£à Type check passed
+    Step 4: Code Generation...
+      Γ¥î MochaCodeGenError at line 2, col 19: Integer literal 32983209832029893933 exceeds vast (int64) range. Maximum is 9223372036854775807.
+
+tests__lang__test_correct_line
+      Γ£à No imports
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaTypeError at line 3, col 11: Cannot use '+' on type 'str'. Arithmetic requires int or float
+
 tests__suites__allEncompassing_v0.6_tests
       Γ¥î Type errors found:
          MochaTypeError at line 922, col 21: occs() on a 2D array requires a 'row=' or 'col=' argument. Example: arr.occs(val, row=0) or arr.occs(val, col=2)
@@ -358,6 +358,12 @@ tests__typechecker__ctor_arity_check
       Γ¥î Type errors found:
          MochaTypeError at line 10, col 21: Constructor of 'Box' takes at most 1 argument(s), got 3
 
+tests__typechecker__dict_cycle_test
+      Γ£à No imports
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaTypeError at line 10, col 5: Cannot store dict 'd' inside itself. That creates a cycle, and printing or releasing it would never end
+
 tests__typechecker__extend_private
     Step 3: Type Checking...
       Γ¥î Type errors found:
@@ -417,10 +423,4 @@ tests__typechecker__unreach_check
     Step 3: Type Checking...
       Γ¥î Type errors found:
          MochaTypeError at line 3, col 10: Unreachable code: this statement can never run, because an earlier statement always leaves the block.
-
-vast_check
-    Step 3: Type Checking...
-      Γ£à Type check passed
-    Step 4: Code Generation...
-      Γ¥î MochaCodeGenError at line 2, col 19: Integer literal 32983209832029893933 exceeds vast (int64) range. Maximum is 9223372036854775807.
 

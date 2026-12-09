@@ -797,6 +797,20 @@ class TypeChecker:
             )
             return "unknown"
         
+        # Module alias constant/variable: m.PI (obj is an import alias, not a value)
+        if obj_type == "module" and isinstance(node.obj, Identifier):
+            alias = node.obj.name
+            sym = self.symbols.lookup_safe(f"{alias}.{node.member}")
+            if not sym:
+                # libraries register constants under their plain name; accept only consts
+                plain = self.symbols.lookup_safe(node.member)
+                if plain and plain.get("is_const"):
+                    sym = plain
+            if sym:
+                return sym["type"]
+            self.error(f"'{alias}' has no member '{node.member}'", node)
+            return "unknown"
+        
         #Lookup
         symbol, found_in = self.lookup_member(obj_type, node.member)
 
@@ -1065,6 +1079,7 @@ class TypeChecker:
         # Lambda invocation — pred(x) where pred is of type "lambda"
         symbol = self.symbols.lookup_safe(func_name)
         if str(symbol.get("type") if symbol else "").startswith("lambda->"):
+            assert symbol is not None
             return symbol.get("type")[8:]
         if symbol and symbol.get("type") == "lambda":
             # Can't statically know return type — return "unknown" and let codegen handle it
@@ -1150,6 +1165,27 @@ class TypeChecker:
                 continue
             self.check_expr(arg)
 
+        # sort(arr, reverse=<bool>) / arr.sort(reverse=<bool>)
+        if func_name == "sort" and (obj_type is None or (isinstance(obj_type, str) and obj_type.endswith("[]"))):
+            reverse_seen = False
+            for a in node.args:
+                if isinstance(a, Assignment):
+                    name = a.target.name if isinstance(a.target, Identifier) else "?"
+                    if name != "reverse":
+                        self.error(f"sort() unknown keyword argument '{name}' (only 'reverse')", node)
+                    else:
+                        reverse_seen = True
+                        kw_type = self.check_expr(a.value)
+                        if kw_type != "bool":
+                            self.error(f"sort() reverse= must be bool, got '{kw_type}'", node)
+            if reverse_seen and any(
+                type(a).__name__ == "LambdaExpr" for a in node.args if not isinstance(a, Assignment)
+            ):
+                self.error(
+                    "sort() takes either a comparator or reverse=..., not both "
+                    "(a comparator already decides the order)", node
+                )
+        
         # Module alias call: mg.greet(...) — obj_type is "module"
         if obj_type == "module" and isinstance(node.name, MemberAccess):
             if isinstance(node.name.obj, Identifier):
@@ -1979,6 +2015,30 @@ class TypeChecker:
         if node.else_body:
             self.check_block(node.else_body)
 
+    def can_leave_loop(self, node) -> bool:
+        """True if anything inside `node` could end the enclosing loop:
+        break, return, fail, or a call to exit. Deliberately conservative:
+        a break in a nested loop also counts, so we never reject a valid loop."""
+        if isinstance(node, (BreakStmt, ReturnStmt, FailStmt)):
+            return True
+        if isinstance(node, FunctionCall):
+            fname = node.name.name if isinstance(node.name, Identifier) else None
+            if fname in ("c_exit", "exit"):
+                return True
+        if isinstance(node, (list, tuple)):
+            return any(self.can_leave_loop(x) for x in node)
+        fields = getattr(node, "__dataclass_fields__", None)
+        if fields:
+            return any(self.can_leave_loop(getattr(node, f, None)) for f in fields)
+        return False
+
+    def check_infinite_loop(self, node, kind: str):
+        if self.is_literal_true(node.condition) and not self.can_leave_loop(node.body):
+            self.error(
+                f"Infinite loop: '{kind} (true)' has no break, return, fail or exit "
+                f"inside it, so it can never end", node
+            )
+
     def check_while(self, node: WhileLoop):
         self.loop_depth += 1
         try:
@@ -1986,6 +2046,7 @@ class TypeChecker:
             if condition_type != "bool":
                 self.error(f"While condition must be bool, got '{condition_type}'", node)
             self.check_block(node.body)
+            self.check_infinite_loop(node, "while")
         finally:
             self.loop_depth -= 1
 
@@ -1996,6 +2057,7 @@ class TypeChecker:
             condition_type = self.check_expr(node.condition)
             if condition_type != "bool":
                 self.error(f"Do-while condition must be bool, got '{condition_type}'", node)
+            self.check_infinite_loop(node, "do-while")
         finally:
             self.loop_depth -= 1
 
@@ -2009,6 +2071,7 @@ class TypeChecker:
                 self.error(f"For loop condition must be bool, got '{condition_type}'", node)
             self.check_expr(node.step)
             self.check_stmt_list(node.body)
+            self.check_infinite_loop(node, "for")
         finally:
             self.symbols.pop_scope()
             self.loop_depth -= 1
