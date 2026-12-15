@@ -5,6 +5,7 @@ set MOCHA_DIR=%~dp0
 set COMPILER=%MOCHA_DIR%mocha_compile.py
 set REPL=%MOCHA_DIR%mocha_repl.py
 set DOC=%MOCHA_DIR%mocha_doc.py
+if exist "%MOCHA_DIR%python\python.exe" set "PATH=%MOCHA_DIR%python;%PATH%"
 
 if "%1"=="" goto :show_help_noargs
 if "%1"=="help" goto :show_help
@@ -84,7 +85,9 @@ shift
 :exec_args
 if "%~1"=="" goto :exec_run
 if "%~1"=="--portable" (
-    set EXECFLAGS=--portable
+    set EXECFLAGS=!EXECFLAGS! --portable
+) else if "%~1"=="--selfhosted" (
+    set EXECFLAGS=!EXECFLAGS! --selfhosted
 ) else (
     set PROGARGS=!PROGARGS! "%~1"
 )
@@ -151,5 +154,7 @@ if "%2"=="--debug" set EXTRA_FLAGS=!EXTRA_FLAGS! --debug
 if "%3"=="--debug" set EXTRA_FLAGS=!EXTRA_FLAGS! --debug
 if "%2"=="--portable" set EXTRA_FLAGS=!EXTRA_FLAGS! --portable
 if "%3"=="--portable" set EXTRA_FLAGS=!EXTRA_FLAGS! --portable
+if "%2"=="--selfhosted" set EXTRA_FLAGS=!EXTRA_FLAGS! --selfhosted
+if "%3"=="--selfhosted" set EXTRA_FLAGS=!EXTRA_FLAGS! --selfhosted
 
 python "%COMPILER%" "%INPUT%" "%OUTPUT%" !EXTRA_FLAGS!

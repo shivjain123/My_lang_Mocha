@@ -4754,6 +4754,18 @@ double mocha_wrap_tgamma(double x) { return tgamma(x); }
 double mocha_wrap_lgamma(double x) { return lgamma(x); }
 double mocha_wrap_exp(double x)    { return exp(x);    }
 
+/* exact bits of a double as LLVM hex text, e.g. 0x400921FB54442D18 (used by the self-hosted compiler) */
+char* mocha_double_hex(double f) {
+    uint64_t u;
+    char buf[32];
+    memcpy(&u, &f, 8);
+    snprintf(buf, sizeof buf, "0x%016llX", (unsigned long long)u);
+    size_t n = strlen(buf);
+    char *dest = rc_alloc_string(n);
+    memcpy(dest, buf, n + 1);
+    return dest;
+}
+
 /* ---- system wrappers ---- */
 static int _system_warning_shown = 0;
 

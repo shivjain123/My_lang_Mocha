@@ -9,11 +9,11 @@ local function unsafe_sub(a: float, b: float) -> float native mocha_unsafe_sub;
 
 function robertson(t: float, y: float[]) -> float[] {
     var d: float[] = alloc float[3];
-    var r1: float = float(unsafe_mul(0.04, y[0]));
-    var r2: float = float(unsafe_mul(float(unsafe_mul(10000.0, y[1])), y[2]));
-    var r3: float = float(unsafe_mul(float(unsafe_mul(30000000.0, y[1])), y[1]));
-    d[0] = float(unsafe_add(float(unsafe_sub(0.0, r1)), r2));
-    d[1] = float(unsafe_sub(float(unsafe_sub(r1, r2)), r3));
+    var r1: float = float(0.04 * y[0]);
+    var r2: float = float(float(10000.0 * y[1]) * y[2]);
+    var r3: float = float(float(30000000.0 * y[1]) * y[1]);
+    d[0] = float(float(unsafe_sub(0.0, r1)) + r2);
+    d[1] = float(float(r1 - r2) - r3);
     d[2] = r3;
     return d;
 };

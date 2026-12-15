@@ -148,11 +148,8 @@ extend CodeGen {
 
     function genFloatLiteral(node: ASTNode) -> str {
         var tmp: str = this.freshTemp();
-        var val: str = str(node.real_val);
-        // ensure decimal point present
-        if (val.contains(".") == false && val.contains("e") == false) {
-            val = val + ".0";
-        };
+        var val: str = double_hex(node.real_val);
+        this.keep.push(val);
         this.emit("  " + tmp + " = fadd double 0.0, " + val);
         return this.exprResult(tmp, "double");
     };
@@ -626,6 +623,12 @@ extend CodeGen {
             this.emit("  " + tmp + " = call i8* @mocha_float_to_str(double " + val_reg + ")");
         } else if (val_type == "i64" && target == "i8*") {
             this.emit("  " + tmp + " = call i8* @mocha_vast_to_str(i64 " + val_reg + ")");
+        } else if (val_type == "i8" && target == "i8*") {
+            this.emit("  " + tmp + " = call i8* @mocha_bool_to_str(i8 " + val_reg + ")");
+        } else if (val_type == "i1" && target == "i8*") {
+            var bz: str = this.freshTemp();
+            this.emit("  " + bz + " = zext i1 " + val_reg + " to i8");
+            this.emit("  " + tmp + " = call i8* @mocha_bool_to_str(i8 " + bz + ")");
         } else if (val_type == "i8*" && target == "i8*") {
             tmp = val_reg;
         } else {

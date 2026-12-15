@@ -112,3 +112,4 @@ self_hosted/*_test[1-9].mch
 !COMMERCIAL.md
 !README.md
 !readme.md
+self_hosted/*.libs

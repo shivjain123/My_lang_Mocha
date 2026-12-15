@@ -455,6 +455,25 @@ extend CodeGen {
     };
 };
 
+function double_hex(x: float) -> str native mocha_double_hex;
+
+function mchBaseOf(path: str) -> str {
+    var bi: int = path.length - 1;
+    var cut: int = -1;
+    while (bi >= 0) {
+        var bc: str = path.charAt(bi);
+        if (bc == "/" || bc == "\\") { cut = bi; break; };
+        bi = bi - 1;
+    };
+    var out: str = "";
+    var bj: int = cut + 1;
+    while (bj < path.length) {
+        out = out + path.charAt(bj);
+        bj = bj + 1;
+    };
+    return out;
+};
+
 function mchDirOf(path: str) -> str {
     var di: int = path.length - 1;
     while (di >= 0) {
@@ -602,6 +621,24 @@ function main(didLoad, source_file: str) -> null {
         ast.children = merged;
     };
 
+    // library names for the driver (one per line, .mch imports skipped)
+    var libs_seen: str = "|";
+    var libs_out: File = open(source_file + ".libs", "write");
+    var lbi: int = 0;
+    while (lbi < ast.children.length) {
+        var lbn: ASTNode = ast.children[lbi];
+        if (lbn.kind == "ImportStmt") {
+            if (mchIsFile(lbn.type_str) == false && lbn.type_str != "") {
+                if (libs_seen.contains("|" + lbn.type_str + "|") == false) {
+                    libs_seen = libs_seen + lbn.type_str + "|";
+                    libs_out.write(lbn.type_str + "\n");
+                };
+            };
+        };
+        lbi = lbi + 1;
+    };
+    libs_out.close();
+
     // Step 4: Type check
     var tc: TypeChecker = TypeChecker();
     tc.check(ast);
@@ -617,7 +654,7 @@ function main(didLoad, source_file: str) -> null {
         sf_copy = sf_copy + source_file.charAt(sfi);
         sfi = sfi + 1;
     };
-    cg.source_file = sf_copy;
+    cg.source_file = mchBaseOf(sf_copy);
     var out_file: str = source_file + ".ll";
     var out: File = open(out_file, "write");
     var ir: str = cg.generate(ast, out);

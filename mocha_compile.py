@@ -268,15 +268,47 @@ def get_clang_flags() -> tuple[str, str | None]:
 def sign_executable(exe_path: str) -> str:
     if not IS_WINDOWS:
         return "skipped"  # code signing handled differently on Linux/macOS
-    sign_cmd = [
-        "powershell", "-Command",
-        f'$cert = Get-ChildItem Cert:\\LocalMachine\\My | Where-Object Subject -eq "CN=MochaLang" | Select-Object -First 1; '
-        f'if (!$cert) {{ Write-Output "no_cert" }} '
-        f'elseif ($cert.NotAfter -lt (Get-Date)) {{ Write-Output "expired" }} '
-        f'else {{ Set-AuthenticodeSignature -FilePath "{exe_path}" -Certificate $cert | Out-Null; Write-Output "signed" }}'
-    ]
-    result = subprocess.run(sign_cmd, capture_output=True, text=True, encoding='utf-8')
-    return result.stdout.strip()
+    ps_script = r'''
+$ErrorActionPreference = "Stop"
+try {
+    $now = Get-Date
+    $all = @(Get-ChildItem Cert:\CurrentUser\My, Cert:\LocalMachine\My |
+        Where-Object { $_.Subject -eq "CN=MochaLang" -and $_.HasPrivateKey })
+    if ($all.Count -eq 0) { Write-Output "no_cert" }
+    else {
+        $ok = @($all | Where-Object { $_.NotAfter -gt $now })
+        if ($ok.Count -eq 0) { Write-Output "expired" }
+        else {
+            $cert = $ok | Sort-Object `
+                @{ Expression = { $_.PSParentPath -like "*CurrentUser*" }; Descending = $true }, `
+                @{ Expression = "NotAfter"; Descending = $true } |
+                Select-Object -First 1
+            $r = Set-AuthenticodeSignature -FilePath "__EXE__" -Certificate $cert
+            if ($r.Status -eq "Valid") { Write-Output "signed" } else { Write-Output "sign_failed" }
+        }
+    }
+} catch { Write-Output "sign_failed" }
+'''.replace("__EXE__", exe_path)
+    # PowerShell 7 passes its own PSModulePath down to child processes, which breaks
+    # Windows PowerShell 5.1 (the Cert: drive disappears). Remove it so each shell
+    # rebuilds its own default module path.
+    env = os.environ.copy()
+    env.pop("PSModulePath", None)
+    last = ""
+    for shell in ("powershell", "pwsh"):
+        try:
+            result = subprocess.run(
+                [shell, "-NoProfile", "-NonInteractive", "-Command", ps_script],
+                capture_output=True, text=True, encoding='utf-8', env=env
+            )
+        except FileNotFoundError:
+            continue
+        out = result.stdout.strip()
+        if out == "signed":
+            return "signed"
+        if out:
+            last = out
+    return last
 
 # ============================================================
 # load_lib_manifest
@@ -1456,6 +1488,68 @@ def parse_native_decls(source: str, source_file: str) -> list:
     return paths
 
 # INCREMENTAL BUILD CHECK
+def resolve_libs(names, lib_dir: str) -> tuple:
+    # same as the library branch of resolve_imports, driven by library names (no AST)
+    link_objects = []
+    native_libs = set()
+    class_decls = []
+    for name in names:
+        mchi_path = os.path.join(lib_dir, f"{name}.mchi")
+        obj_path  = os.path.join(lib_dir, f"{name}.o")
+        ll_path   = os.path.join(lib_dir, f"{name}.ll")
+        has_non_native = False
+        if os.path.exists(mchi_path):
+            with open(mchi_path, encoding='utf-8') as f:
+                for line in f:
+                    line = line.strip()
+                    if line == "// mocha-lib-type: compiled":
+                        has_non_native = True
+                        break
+                    if line.startswith("function ") and " native " not in line:
+                        has_non_native = True
+                        break
+                    if line.startswith("extend "):
+                        has_non_native = True
+                        break
+        else:
+            has_non_native = True
+        if os.path.exists(mchi_path):
+            with open(mchi_path, encoding='utf-8') as f:
+                for line in f:
+                    line = line.strip()
+                    if line.startswith("class ") and line.endswith(";") and " function " not in line:
+                        class_name = line[6:-1].strip()
+                        if class_name not in class_decls:
+                            class_decls.append(class_name)
+                    if line.startswith("// mocha-lib-deps:"):
+                        for dep in line.replace("// mocha-lib-deps:", "").strip().split(","):
+                            collect_dep_objects(dep.strip(), lib_dir, link_objects)
+        if has_non_native:
+            if obj_path not in link_objects:
+                if os.path.exists(obj_path):
+                    link_objects.append(obj_path)
+                    print(f"  📦 Linking lib: {name}")
+                elif os.path.exists(ll_path):
+                    print(f"  🔧 Compiling lib from .ll: {name}...")
+                    lib_target, lib_sysroot = get_clang_flags()
+                    lib_cmd = [str(CLANG_PATH), "-c", ll_path, "-o", obj_path, "-target", lib_target]
+                    if lib_sysroot:
+                        lib_cmd += ["--sysroot", lib_sysroot]
+                    result = subprocess.run(lib_cmd, capture_output=True, text=True, encoding='utf-8')
+                    if result.returncode != 0:
+                        print(f"  ❌ Failed to compile lib {name}:\n{result.stderr}")
+                    else:
+                        link_objects.append(obj_path)
+                        print(f"  ✅ Compiled and linking: {name}")
+                else:
+                    print(f"  ⚠️  Library '{name}' not found in {lib_dir}/")
+                    print(f"      Run: mocha --lib lib/{name}.mch")
+        else:
+            native_libs.add(name)
+            print(f"  📦 Native lib (no .o needed): {name}")
+    return link_objects, native_libs, class_decls
+
+
 def needs_recompile(src: str, obj: str) -> bool:
     if not os.path.exists(src):
         raise FileNotFoundError(f"Source file not found: {src}")
@@ -1478,6 +1572,32 @@ def needs_recompile(src: str, obj: str) -> bool:
 # ============================================================
 # MAIN COMPILER
 # ============================================================
+
+def _selfhosted_ir(source_file):
+    exe = os.path.join(SCRIPT_DIR, "self_hosted", "codegen.exe" if IS_WINDOWS else "codegen")
+    if not os.path.exists(exe):
+        print(f"  ❌ self-hosted compiler not found: {exe}")
+        sys.exit(1)
+    out = source_file + ".ll"
+    if os.path.exists(out):
+        os.remove(out)
+    print("  🧬 Using the self-hosted code generator")
+    r = subprocess.run([exe, source_file], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if not os.path.exists(out):
+        errs = [l.strip() for l in ((r.stdout or "") + "\n" + (r.stderr or "")).splitlines() if "MochaTypeError" in l]
+        if errs:
+            print("  ❌ Type errors found:\n")
+            for e in errs:
+                print(f"     {e}")
+        else:
+            print((r.stdout or "")[-1500:])
+            print((r.stderr or "")[-1500:])
+        sys.exit(1)
+    with open(out, encoding="utf-8") as f:
+        ir = f.read()
+    os.remove(out)
+    return ir
+
 
 def compile_mocha(source_file: str, output_name: str = "a.out", debug: bool = False, check_only: bool = False, wasm_exports=None) -> bool:
     import time
@@ -1561,121 +1681,159 @@ def compile_mocha(source_file: str, output_name: str = "a.out", debug: bool = Fa
             print(f"  ❌ mocha-native: '{_ext}' files are not supported yet ({_p})")
             return False
 
-    print("Step 1: Lexing...")
-    try:
-        tokens = Lexer(source).tokenise()
-    except MochaLexError as e:
-        print(f"  ❌ {e}")
-        sys.exit(1)
-    print(f"  ✅ {len(tokens)} tokens\n")
-
-    print("Step 2: Parsing...")
-    try:
-        ast = Parser(tokens).parse()
-    except MochaParseError as e:
-        print(f"  ❌ {e}")
-        sys.exit(1)
-    print(f"  ✅ AST generated\n")
-
-    # Debug mode — dump tokens and AST
-    if debug:
-        from mocha_debug import print_tokens, print_ast
-        print("\n=== DEBUG: TOKEN STREAM ===", file=sys.stderr)
-        print_tokens(tokens, stream=sys.stderr)
-        print("\n=== DEBUG: AST ===", file=sys.stderr)
-        print_ast(ast, stream=sys.stderr)
-        print("=== END DEBUG ===\n", file=sys.stderr)
-
-    print("Step 2.5: Resolving imports...")
-    link_objects, native_libs, class_decls, injected_stmts = resolve_imports(ast, LIB_DIR, current_file=source_file)
-    ast.statements = injected_stmts + ast.statements
-
-    if link_objects or injected_stmts:
+    # FASTPATH: self-hosted front end (no Python lexer/parser/type checker)
+    if globals().get("SELF_HOSTED") and not check_only and not debug:
+        exe = os.path.join(SCRIPT_DIR, "self_hosted", "codegen.exe" if IS_WINDOWS else "codegen")
+        if not os.path.exists(exe):
+            print(f"  ❌ self-hosted compiler not found: {exe}")
+            sys.exit(1)
+        print("  🧬 Self-hosted front end: lex, parse, type check, code generation")
+        src_abs = os.path.abspath(source_file)
+        for _x in (src_abs + ".ll", src_abs + ".libs"):
+            if os.path.exists(_x):
+                os.remove(_x)
+        r = subprocess.run([exe, src_abs], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=os.path.join(SCRIPT_DIR, "self_hosted"))
+        if not os.path.exists(src_abs + ".ll"):
+            errs = [l.strip() for l in ((r.stdout or "") + "\n" + (r.stderr or "")).splitlines() if "MochaTypeError" in l]
+            if errs:
+                print("  ❌ Type errors found:\n")
+                for e in errs:
+                    print(f"     {e}")
+                return False
+            print((r.stdout or "")[-1500:])
+            print((r.stderr or "")[-1500:])
+            sys.exit(1)
+        names = []
+        if os.path.exists(src_abs + ".libs"):
+            names = [l.strip() for l in open(src_abs + ".libs", encoding="utf-8") if l.strip()]
+            os.remove(src_abs + ".libs")
+        print("Step 2.5: Resolving imports...")
+        link_objects, native_libs, class_decls = resolve_libs(names, LIB_DIR)
         if link_objects:
             print(f"  ✅ {len(link_objects)} lib(s) resolved\n")
-        # sibling imports already printed individually inside resolve_imports
+        with open(src_abs + ".ll", encoding="utf-8") as f:
+            llvm_ir = f.read()
+        os.remove(src_abs + ".ll")
+        ll_file = f"{output_name}.ll"
+        with open(ll_file, 'w', encoding='utf-8') as f:
+            f.write(llvm_ir)
+        print(f"  ✅ Generated {ll_file}\n")
     else:
-        print(f"  ✅ No imports\n")
+        print("Step 1: Lexing...")
+        try:
+            tokens = Lexer(source).tokenise()
+        except MochaLexError as e:
+            print(f"  ❌ {e}")
+            sys.exit(1)
+        print(f"  ✅ {len(tokens)} tokens\n")
 
-    print()
+        print("Step 2: Parsing...")
+        try:
+            ast = Parser(tokens).parse()
+        except MochaParseError as e:
+            print(f"  ❌ {e}")
+            sys.exit(1)
+        print(f"  ✅ AST generated\n")
 
-    print("Step 3: Type Checking...")
-    type_checker = TypeChecker()
+        # Debug mode — dump tokens and AST
+        if debug:
+            from mocha_debug import print_tokens, print_ast
+            print("\n=== DEBUG: TOKEN STREAM ===", file=sys.stderr)
+            print_tokens(tokens, stream=sys.stderr)
+            print("\n=== DEBUG: AST ===", file=sys.stderr)
+            print_ast(ast, stream=sys.stderr)
+            print("=== END DEBUG ===\n", file=sys.stderr)
 
-    for node in ast.statements:
-        if isinstance(node, ImportStmt):
-            if node.source.startswith("./") or node.source.startswith("../"):
-                continue  # sibling file, already merged into AST
-            alias = node.alias if node.alias else node.module
-            load_lib_manifest(node.source, LIB_DIR, type_checker, alias)
-            if node.imports is not None:
-                load_lib_manifest(node.source, LIB_DIR, type_checker, None)
-                # from "x" import * — also register under bare names (no alias)
-                # so sin() works directly without MochaMath.sin() prefix
+        print("Step 2.5: Resolving imports...")
+        link_objects, native_libs, class_decls, injected_stmts = resolve_imports(ast, LIB_DIR, current_file=source_file)
+        ast.statements = injected_stmts + ast.statements
 
-    errors = type_checker.check(ast)
-    if errors:
-        print(f"  ❌ Type errors found:\n")
-        for e in errors:
-            print(f"     {e}")
-        return False
-    print(f"  ✅ Type check passed\n")
-
-    # LSP check-only mode: stop here, no codegen or clang needed
-    if check_only:
-        return True
-
-    print("Step 4: Code Generation...")
-    codegen = CodeGen(source_file=source_file)
-
-    for node in ast.statements:
-        if isinstance(node, ImportStmt):
-            alias = node.alias if node.alias else node.module
-            register_lib_in_codegen(node.source, LIB_DIR, codegen, alias,
-                                    is_native=(node.source in native_libs))
-            if node.imports is not None:
-                # from "x" import * — also register under bare names (no alias)
-                # so sin() works directly without MochaMath.sin() prefix
-                register_lib_in_codegen(node.source, LIB_DIR, codegen, None,
-                                        is_native=(node.source in native_libs))
-
-    for class_name in class_decls:
-        if " " in class_name:
-            continue
-        # remove any existing opaque definition first
-        existing = [d for d in codegen.type_declarations if d.startswith(f"%struct.{class_name} ")]
-        for e in existing:
-            codegen.type_declarations.remove(e)
-        
-        if class_name in codegen.class_fields and codegen.class_fields[class_name]:
-            fields = codegen.class_fields[class_name]
-            llvm_fields = ", ".join(to_llvm_type(f[1]) for f in fields)
-            struct_decl = f"%struct.{class_name} = type {{ {llvm_fields} }}"
-            has_body = True
+        if link_objects or injected_stmts:
+            if link_objects:
+                print(f"  ✅ {len(link_objects)} lib(s) resolved\n")
+            # sibling imports already printed individually inside resolve_imports
         else:
-            struct_decl = f"%struct.{class_name} = type opaque"
-            has_body = False
+            print(f"  ✅ No imports\n")
 
-        codegen.type_declarations.append(struct_decl)
+        print()
 
-        if has_body:
-            # RC: an imported class with fields is an RC-allocated Mocha object whose lib
-            # defines Name_release, so user code treats it like a same-file class
-            codegen.rc_classes.add(class_name)
-            rel_decl = f"declare void @{class_name}_release(%struct.{class_name}*)"
-            if rel_decl not in codegen.type_declarations:
-                codegen.type_declarations.append(rel_decl)
+        print("Step 3: Type Checking...")
+        type_checker = TypeChecker()
 
-    try:
-        llvm_ir = codegen.generate(ast)
-    except MochaCodeGenError as e:
-        print(f"  ❌ {e}")
-        sys.exit(1)
+        for node in ast.statements:
+            if isinstance(node, ImportStmt):
+                if node.source.startswith("./") or node.source.startswith("../"):
+                    continue  # sibling file, already merged into AST
+                alias = node.alias if node.alias else node.module
+                load_lib_manifest(node.source, LIB_DIR, type_checker, alias)
+                if node.imports is not None:
+                    load_lib_manifest(node.source, LIB_DIR, type_checker, None)
+                    # from "x" import * — also register under bare names (no alias)
+                    # so sin() works directly without MochaMath.sin() prefix
 
-    ll_file = f"{output_name}.ll"
-    with open(ll_file, 'w', encoding='utf-8') as f:
-        f.write(llvm_ir)
-    print(f"  ✅ Generated {ll_file}\n")
+        errors = [] if (globals().get("SELF_HOSTED") and not check_only) else type_checker.check(ast)  # SELFHOSTED_CHECK: codegen.exe type-checks in Step 4
+        if errors:
+            print(f"  ❌ Type errors found:\n")
+            for e in errors:
+                print(f"     {e}")
+            return False
+        print(f"  ✅ Type check passed\n")
+
+        # LSP check-only mode: stop here, no codegen or clang needed
+        if check_only:
+            return True
+
+        print("Step 4: Code Generation...")
+        codegen = CodeGen(source_file=source_file)
+
+        for node in ast.statements:
+            if isinstance(node, ImportStmt):
+                alias = node.alias if node.alias else node.module
+                register_lib_in_codegen(node.source, LIB_DIR, codegen, alias,
+                                        is_native=(node.source in native_libs))
+                if node.imports is not None:
+                    # from "x" import * — also register under bare names (no alias)
+                    # so sin() works directly without MochaMath.sin() prefix
+                    register_lib_in_codegen(node.source, LIB_DIR, codegen, None,
+                                            is_native=(node.source in native_libs))
+
+        for class_name in class_decls:
+            if " " in class_name:
+                continue
+            # remove any existing opaque definition first
+            existing = [d for d in codegen.type_declarations if d.startswith(f"%struct.{class_name} ")]
+            for e in existing:
+                codegen.type_declarations.remove(e)
+            
+            if class_name in codegen.class_fields and codegen.class_fields[class_name]:
+                fields = codegen.class_fields[class_name]
+                llvm_fields = ", ".join(to_llvm_type(f[1]) for f in fields)
+                struct_decl = f"%struct.{class_name} = type {{ {llvm_fields} }}"
+                has_body = True
+            else:
+                struct_decl = f"%struct.{class_name} = type opaque"
+                has_body = False
+
+            codegen.type_declarations.append(struct_decl)
+
+            if has_body:
+                # RC: an imported class with fields is an RC-allocated Mocha object whose lib
+                # defines Name_release, so user code treats it like a same-file class
+                codegen.rc_classes.add(class_name)
+                rel_decl = f"declare void @{class_name}_release(%struct.{class_name}*)"
+                if rel_decl not in codegen.type_declarations:
+                    codegen.type_declarations.append(rel_decl)
+
+        try:
+            llvm_ir = _selfhosted_ir(source_file) if globals().get("SELF_HOSTED") else codegen.generate(ast)
+        except MochaCodeGenError as e:
+            print(f"  ❌ {e}")
+            sys.exit(1)
+
+        ll_file = f"{output_name}.ll"
+        with open(ll_file, 'w', encoding='utf-8') as f:
+            f.write(llvm_ir)
+        print(f"  ✅ Generated {ll_file}\n")
 
     # --- wasm --- build a .wasm instead of a native executable
     if wasm_exports is not None:
@@ -2137,6 +2295,7 @@ if __name__ == "__main__":
     debug_mode  = "--debug"      in sys.argv
     check_only  = "--check-only" in sys.argv
     wasm_mode   = "--wasm"       in sys.argv     # --- wasm ---
+    SELF_HOSTED = "--selfhosted" in sys.argv
     PORTABLE_BUILD = "--portable" in sys.argv    # leaves out -march=native, so the program runs on older CPUs
     if PORTABLE_BUILD:
         print("  🧳 Portable build: -march=native left out, the program will run on older CPUs too")
@@ -2146,7 +2305,7 @@ if __name__ == "__main__":
         j = argv.index("--export")
         wasm_exports.append(argv[j + 1])
         del argv[j:j + 2]
-    args = [a for a in argv if a not in ("--debug", "--check-only", "--wasm", "--portable")]
+    args = [a for a in argv if a not in ("--debug", "--check-only", "--wasm", "--portable", "--selfhosted")]
     if wasm_mode and not wasm_exports:           # --- wasm ---
         print("Usage: mocha --wasm <file.mch> --export <function> [--export <function> ...]")
         sys.exit(1)

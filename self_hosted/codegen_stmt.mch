@@ -381,6 +381,7 @@ extend CodeGen {
 
         // User class / struct
         var llvm_type: str = this.toLLVMType(mocha_type);
+        if (mocha_type == "null") { llvm_type = "i8*"; }; // opaque FFI handle
         if (llvm_type.length >= 8) {
             if (llvm_type.substring(0, 6) == "%struct") {
                 var val_result: str = this.genExpr(node.left);

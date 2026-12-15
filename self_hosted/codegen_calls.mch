@@ -987,7 +987,11 @@ extend CodeGen {
             } else if (styp == "i64") {
                 this.emit("  " + tmp + " = call i8* @mocha_vast_to_str(i64 " + sreg + ")");
             } else if (styp == "i8") {
-                this.emit("  " + tmp + " = call i8* @mocha_int_to_str(i32 " + sreg + ")");
+                this.emit("  " + tmp + " = call i8* @mocha_bool_to_str(i8 " + sreg + ")");
+            } else if (styp == "i1") {
+                var sz: str = this.freshTemp();
+                this.emit("  " + sz + " = zext i1 " + sreg + " to i8");
+                this.emit("  " + tmp + " = call i8* @mocha_bool_to_str(i8 " + sz + ")");
             } else {
                 tmp = sreg; // already a string
             };
