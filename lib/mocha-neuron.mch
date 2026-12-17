@@ -589,6 +589,90 @@ class Network {
         return loss_val;
     };
 
+    function fit(input: Tensor, labels: Tensor, epochs: int, lr: float, loss: str, keep_best: bool = false, patience: int = 0) -> float {
+        var last_loss: float = 0.0;
+        var best_loss: float = 0.0;
+        var have_best: bool = false;
+        var stale: int = 0;
+        var stop: bool = false;
+        var best_w: Tensor[] = [];
+        var best_b: Tensor[] = [];
+        var e: int = 0;
+        while (e < epochs) {
+            if (stop) {
+                break;
+            };
+            var pend_w: Tensor[] = [];
+            var pend_b: Tensor[] = [];
+            if (keep_best) {
+                var k: int = 0;
+                while (k < this.layers.length) {
+                    pend_w.push(this.layers[k].weights.clone_tensor());
+                    pend_b.push(this.layers[k].bias.clone_tensor());
+                    k++;
+                };
+            };
+            last_loss = this.fit_step(input, labels, lr, loss);
+            if (keep_best) {
+                var improved: bool = false;
+                if (have_best == false) {
+                    improved = true;
+                };
+                if (have_best) {
+                    if (last_loss < best_loss) {
+                        improved = true;
+                    };
+                };
+                var j: int = 0;
+                while (j < pend_w.length) {
+                    if (improved) {
+                        if (have_best) {
+                            best_w[j].dispose();
+                            best_b[j].dispose();
+                            best_w[j] = pend_w[j];
+                            best_b[j] = pend_b[j];
+                        };
+                        if (have_best == false) {
+                            best_w.push(pend_w[j]);
+                            best_b.push(pend_b[j]);
+                        };
+                    };
+                    if (improved == false) {
+                        pend_w[j].dispose();
+                        pend_b[j].dispose();
+                    };
+                    j++;
+                };
+                if (improved) {
+                    best_loss = last_loss;
+                    have_best = true;
+                    stale = 0;
+                };
+                if (improved == false) {
+                    stale = stale + 1;
+                    if (patience > 0) {
+                        if (stale >= patience) {
+                            stop = true;
+                        };
+                    };
+                };
+            };
+            e++;
+        };
+        if (keep_best) {
+            if (have_best) {
+                var r: int = 0;
+                while (r < this.layers.length) {
+                    this.layers[r].weights = best_w[r].clone_tensor();
+                    this.layers[r].bias = best_b[r].clone_tensor();
+                    r++;
+                };
+                return best_loss;
+            };
+        };
+        return last_loss;
+    };
+
     function predict(input: Tensor) -> Tensor {
         var current: Tensor = this.layers[0].forward(input);
         var i: int = 1;

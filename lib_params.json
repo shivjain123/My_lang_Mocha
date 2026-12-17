@@ -1,0 +1,269 @@
+{
+ "AVLNode_constructor": [
+  "key"
+ ],
+ "AVLTree_constructor": [],
+ "Attention_constructor": [
+  "d_model",
+  "d_k"
+ ],
+ "BallNode_constructor": [
+  "point",
+  "k"
+ ],
+ "BallPoint_constructor": [
+  "coords",
+  "label"
+ ],
+ "BallTree_constructor": [
+  "k"
+ ],
+ "BayesianSearch_constructor": [
+  "n_warmup",
+  "n_iterations"
+ ],
+ "BertClassifier_constructor": [
+  "positive",
+  "negative",
+  "d_model",
+  "d_k",
+  "d_ff"
+ ],
+ "BertLayer_constructor": [
+  "d_model",
+  "d_k",
+  "d_ff"
+ ],
+ "BetaDist_constructor": [
+  "alpha_val",
+  "beta_val"
+ ],
+ "BiGru_constructor": [
+  "input_size",
+  "hidden_size"
+ ],
+ "BinomialDist_constructor": [
+  "n",
+  "p"
+ ],
+ "BloomFilter_constructor": [
+  "expected_items",
+  "false_positive_rate"
+ ],
+ "ConfusionMatrix_constructor": [
+  "tp",
+  "fp",
+  "fn",
+  "tn"
+ ],
+ "CountingBloomFilter_constructor": [
+  "expected_items",
+  "false_positive_rate"
+ ],
+ "DLNode_constructor": [
+  "data",
+  "next",
+  "prev"
+ ],
+ "DSValue_constructor": [
+  "kind",
+  "int_val",
+  "flt_val",
+  "str_val",
+  "bool_val"
+ ],
+ "DTNode_constructor": [
+  "feature_idx",
+  "threshold",
+  "left",
+  "right",
+  "is_leaf",
+  "label"
+ ],
+ "DecisionTree_constructor": [
+  "max_depth"
+ ],
+ "Deck_constructor": [],
+ "Dense_constructor": [
+  "input_size",
+  "output_size",
+  "activation"
+ ],
+ "DoublyLL_constructor": [],
+ "Embedding_constructor": [
+  "vocab_size",
+  "d_model"
+ ],
+ "ExponentialDist_constructor": [
+  "rate"
+ ],
+ "Expr_constructor": [
+  "kind",
+  "value",
+  "name",
+  "left",
+  "right"
+ ],
+ "FDist_constructor": [
+  "d1",
+  "d2"
+ ],
+ "GammaDist_constructor": [
+  "alpha",
+  "beta"
+ ],
+ "GaussianMixture_constructor": [
+  "means",
+  "stds",
+  "weights"
+ ],
+ "GradientBoosting_constructor": [
+  "n_trees",
+  "max_depth",
+  "lr",
+  "subsample"
+ ],
+ "GraphEdge_constructor": [
+  "to",
+  "weight"
+ ],
+ "GraphNode_constructor": [
+  "label"
+ ],
+ "Graph_constructor": [
+  "is_directed"
+ ],
+ "GruClassifier_constructor": [
+  "positive",
+  "negative",
+  "d_model",
+  "d_hidden"
+ ],
+ "Gru_constructor": [
+  "input_size",
+  "hidden_size"
+ ],
+ "Heap_constructor": [
+  "kind"
+ ],
+ "Hopfield_constructor": [
+  "size"
+ ],
+ "KMeans_constructor": [
+  "k"
+ ],
+ "KNNClassifier_constructor": [
+  "k"
+ ],
+ "LayerNorm_constructor": [
+  "size"
+ ],
+ "LinearRegression_constructor": [
+  "lr",
+  "iterations"
+ ],
+ "LogisticClassification_constructor": [
+  "lr",
+  "iterations"
+ ],
+ "Lsm_constructor": [
+  "input_size",
+  "reservoir_size",
+  "output_size",
+  "spectral_radius"
+ ],
+ "MinMaxScaler_constructor": [],
+ "MultiHeadAttention_constructor": [
+  "d_model",
+  "n_heads",
+  "d_k"
+ ],
+ "Network_constructor": [],
+ "NormalDist_constructor": [
+  "mean",
+  "std"
+ ],
+ "OneHotEncoder_constructor": [],
+ "OrdinalEncoder_constructor": [],
+ "PCAReducer_constructor": [
+  "n_components"
+ ],
+ "ParamSpec_constructor": [
+  "name",
+  "low",
+  "high",
+  "is_int"
+ ],
+ "PatriciaNode_constructor": [],
+ "Patricia_constructor": [],
+ "PoissonDist_constructor": [
+  "rate"
+ ],
+ "PolynomialFeatures_constructor": [
+  "degree"
+ ],
+ "PositionalEncoding_constructor": [
+  "max_len",
+  "d_model"
+ ],
+ "Queue_constructor": [],
+ "RBNode_constructor": [
+  "key",
+  "color",
+  "left",
+  "right",
+  "parent"
+ ],
+ "RBTree_constructor": [],
+ "RandomForest_constructor": [
+  "n_trees",
+  "max_depth"
+ ],
+ "Rbm_constructor": [
+  "visible_size",
+  "hidden_size"
+ ],
+ "RobustScaler_constructor": [],
+ "SLNode_constructor": [
+  "data",
+  "next"
+ ],
+ "SearchResult_constructor": [
+  "best_params",
+  "best_score",
+  "n_params"
+ ],
+ "SinglyLL_constructor": [],
+ "Stack_constructor": [],
+ "StandardScaler_constructor": [],
+ "Stopwatch_constructor": [],
+ "SurrogateNode_constructor": [
+  "is_leaf",
+  "value",
+  "feature_idx",
+  "threshold",
+  "left",
+  "right"
+ ],
+ "SurrogateRF_constructor": [
+  "n_trees",
+  "max_depth"
+ ],
+ "Svm_constructor": [
+  "max_iter"
+ ],
+ "TargetEncoder_constructor": [],
+ "Tensor_constructor": [
+  "rows",
+  "cols"
+ ],
+ "Tokenizer_constructor": [],
+ "TrainTestSplit_constructor": [
+  "x_train",
+  "x_test",
+  "y_train",
+  "y_test",
+  "n_train",
+  "n_test"
+ ]
+}

@@ -185,6 +185,14 @@ except FileNotFoundError:
     pass
 
 
+LIB_PARAMS = {}        # IR name -> parameter names of a lib constructor, written by build_lib_signatures.py
+try:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib_params.json"), encoding="utf-8") as _fh:
+        LIB_PARAMS.update(json.load(_fh))
+except FileNotFoundError:
+    pass
+
+
 def with_defaults(callee, args):
     """The compiler passes every default parameter; the source usually left trailing ones out, or named them."""
     ps = LIB_DEFAULTS.get(callee)
@@ -1304,7 +1312,13 @@ def emit_function(fn, g):
             raise EmitError(f"{fn.name}: {t} is used but not defined")
         if t in obj_cls:
             once(t, d)
-            return f"{obj_cls[t]}({', '.join(value(a) for a in ctor_args.get(t, []))})", 9
+            ca_ = ctor_args.get(t, [])
+            cv_ = [value(a) for a in ca_]
+            cp_ = LIB_PARAMS.get(f"{obj_cls[t]}_constructor")
+            if cp_ and len(cp_) == len(ca_) and all(a in ord_ for a in ca_) \
+                    and any(ord_[ca_[k_]] > ord_[ca_[k_ + 1]] for k_ in range(len(ca_) - 1)):
+                cv_ = [f"{cp_[k_]}={cv_[k_]}" for k_ in sorted(range(len(ca_)), key=lambda j_: ord_[ca_[j_]])]   # named arguments written out of parameter order: the evaluation order is the written order
+            return f"{obj_cls[t]}({', '.join(cv_)})", 9
         m = BITCAST_RE.match(d.text)
         if m and m.group(1) == "%MochaArray*" and m.group(3).startswith("%struct."):
             once(t, d)
@@ -2046,6 +2060,11 @@ def emit_function(fn, g):
                         entries.append((cur, "stmt", render_call(i) + ";", ind))
                     continue
                 callee, toks = parse_call(i)
+                if callee == "mocha_reverse_if" and entries and entries[-1][1] == "stmt" \
+                        and entries[-1][2] == f"{value(toks[0])}.sort();":
+                    ln_, kd_, tx_, ind_ = entries[-1]       # sort(a, reverse=flag): the compiler sorts, then reverses if the flag is set
+                    entries[-1] = (ln_, kd_, f"{value(toks[0])}.sort(reverse={value(toks[1])});", ind_)
+                    continue
                 if PLUMBING_RE.match(callee):
                     continue
                 if callee in ARRAY_CALLS:
@@ -2213,7 +2232,8 @@ def emit_function(fn, g):
                     cm3_ = CALL_RE.match(x_.text) if x_.op == "call" else None
                     if cm3_ and (cm3_.group(2) in PRINTS or cm3_.group(2) in (
                             "mocha_dict_print_value", "mocha_array_print", "mocha_array2d_print",
-                            "mocha_tuple_print", "mocha_dict_print", "mocha_print_complex")):
+                            "mocha_tuple_print", "mocha_dict_print", "mocha_print_complex",
+                            "mocha_sort_int", "mocha_sort_float", "mocha_sort_str", "mocha_sort_bool", "mocha_sort_vast")):
                         has_print_ = True
                         break
                 if not has_print_ and (seen_marker_ or bl_[-1].op == "ret"):
@@ -2625,7 +2645,7 @@ def norm(s: str) -> str:
     s = s.replace(',newLine=false', '')  # print(x) and print(x, newLine=false) are the same IR
     s = re.sub(r'\.(sin|cos|tan)\(mes=', r'.\1(', s)   # mes=RAD and plain RAD are the same IR
     s = re.sub(r'\b(\d+)\.0im', r'\1im', s)            # 1.0im and 1im are the same IR
-    s = re.sub(r'(?<![\w.])sort\(([\w.]+(?:\([^()]*\))?)\);', r'\1.sort();', s)   # sort(a) and a.sort() are the same IR
+    s = re.sub(r'(?<![\w.])sort\(([\w.]+(?:\([^()]*\))?)(?:,(reverse=[\w.]+))?\);', r'\1.sort(\2);', s)   # sort(a) and a.sort() are the same IR
     s = re.sub(r'^(?:private|public)function', 'function', s)    # visibility is not in the IR
     s = s.replace(')->null{', '){')           # the source sometimes omits -> null
     s = re.sub(r'\.rows\b', '.length', s)     # 2D arrays: .rows and .length are the same IR

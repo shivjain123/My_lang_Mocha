@@ -85,6 +85,8 @@ def scan_signatures(path):
                 cur_ = ""
             else:
                 cur_ += ch_
+        if name.endswith("_constructor"):
+            PARAMS[name] = [p_[0] for p_ in ps_]
         if any(p_[1] is not None for p_ in ps_):
             DEFAULTS[name] = ps_
     return found
@@ -92,6 +94,7 @@ def scan_signatures(path):
 
 # ---- 1. build the table from lib\*.mch --------------------------------------
 sigs = collections.defaultdict(lambda: collections.defaultdict(set))   # name -> type -> files
+PARAMS = {}                                                            # IR name -> parameter names of every constructor
 DEFAULTS = {}                                                          # IR name -> [[param, default or None], ...] for functions that have default parameters
 libs = sorted(glob.glob(os.path.join(HERE, "lib", "*.mch")))
 if not libs:
@@ -112,6 +115,8 @@ with open(os.path.join(HERE, "lib_sigs.json"), "w", encoding="utf-8") as fh:
 print("📄 table written to ..\\lib_sigs.json")
 with open(os.path.join(HERE, "lib_defaults.json"), "w", encoding="utf-8") as fh:
     json.dump(DEFAULTS, fh, indent=1, sort_keys=True)
+    with open(os.path.join(HERE, "lib_params.json"), "w", encoding="utf-8") as fh2:
+        json.dump(PARAMS, fh2, indent=1, sort_keys=True)
 print(f"📄 {len(DEFAULTS)} functions with default parameters -> ..\\lib_defaults.json")
 if "--no-validate" in sys.argv:        # the shipped build stops here; the rest checks the table against the test corpus
     sys.exit(0)

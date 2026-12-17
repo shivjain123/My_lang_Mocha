@@ -12,15 +12,15 @@ self_hosted__ast
          MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
 
 self_hosted__bad_call
-    corpus_current\self_hosted__bad_call.ll:447:18: error: use of undefined value '@nosuch'
-      447 |   %t1 = call i32 @nosuch(i32 %t0)
+    corpus_current\self_hosted__bad_call.ll:448:18: error: use of undefined value '@nosuch'
+      448 |   %t1 = call i32 @nosuch(i32 %t0)
           |                  ^
     1 error generated.
 
 self_hosted__codegen_calls
-         MochaTypeError at line 1161, col 13: Type mismatch in declaration of 'mangled': declared as 'str' but value is 'int'
-         MochaTypeError at line 1162, col 21: '.method_return_types' is not a method or property on 'CodeGen'
-         MochaTypeError at line 1163, col 68: '.keep' is not a method or property on 'CodeGen'
+         MochaTypeError at line 1165, col 13: Type mismatch in declaration of 'mangled': declared as 'str' but value is 'int'
+         MochaTypeError at line 1166, col 21: '.method_return_types' is not a method or property on 'CodeGen'
+         MochaTypeError at line 1167, col 68: '.keep' is not a method or property on 'CodeGen'
          MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
 
 self_hosted__codegen_decl
@@ -30,15 +30,15 @@ self_hosted__codegen_decl
          MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
 
 self_hosted__codegen_expr
-         MochaTypeError at line 2172, col 28: Cannot compare 'unknown' with 'str'. Type coercion is prohibited in Mocha
-         MochaTypeError at line 2175, col 17: '.left' is not a method or property on 'ASTNode'
-         MochaTypeError at line 2175, col 28: Cannot compare 'unknown' with 'str'. Type coercion is prohibited in Mocha
+         MochaTypeError at line 2187, col 28: Cannot compare 'unknown' with 'str'. Type coercion is prohibited in Mocha
+         MochaTypeError at line 2190, col 17: '.left' is not a method or property on 'ASTNode'
+         MochaTypeError at line 2190, col 28: Cannot compare 'unknown' with 'str'. Type coercion is prohibited in Mocha
          MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
 
 self_hosted__codegen_stmt
-         MochaTypeError at line 1017, col 41: '.cases' is not a method or property on 'ASTNode'
-         MochaTypeError at line 1017, col 47: Cannot index into non-array type 'unknown'
-         MochaTypeError at line 1018, col 40: '.body' is not a method or property on 'ASTNode'
+         MochaTypeError at line 1018, col 41: '.cases' is not a method or property on 'ASTNode'
+         MochaTypeError at line 1018, col 47: Cannot index into non-array type 'unknown'
+         MochaTypeError at line 1019, col 40: '.body' is not a method or property on 'ASTNode'
          MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
 
 self_hosted__codegen_utils
@@ -48,8 +48,8 @@ self_hosted__codegen_utils
          MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
 
 self_hosted__gap_hypot_test
-    corpus_current\self_hosted__gap_hypot_test.ll:448:18: error: use of undefined value '@hypot'
-      448 |   %t2 = call i32 @hypot(double %t0, double %t1)
+    corpus_current\self_hosted__gap_hypot_test.ll:449:18: error: use of undefined value '@hypot'
+      449 |   %t2 = call i32 @hypot(double %t0, double %t1)
           |                  ^
     1 error generated.
 
@@ -65,9 +65,15 @@ self_hosted__imp_lib
       Γ¥î Type errors found:
          MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
 
+self_hosted__inf_bad_test
+         MochaTypeError at line 4, col 5: Infinite loop: 'while (true)' has no break, return, fail or exit inside it, so it can never end
+         MochaTypeError at line 7, col 5: Unreachable code: this statement can never run, because an earlier statement always leaves the block.
+         MochaTypeError at line 7, col 5: Infinite loop: 'do-while (true)' has no break, return, fail or exit inside it, so it can never end
+         MochaTypeError at line 10, col 5: Infinite loop: 'for (true)' has no break, return, fail or exit inside it, so it can never end
+
 self_hosted__lamret2_test
-    corpus_current\self_hosted__lamret2_test.ll:475:14: error: '%t9' defined with type 'i8' but expected 'double'
-      475 |   ret double %t9
+    corpus_current\self_hosted__lamret2_test.ll:476:14: error: '%t9' defined with type 'i8' but expected 'double'
+      476 |   ret double %t9
           |              ^
     1 error generated.
 
@@ -76,6 +82,12 @@ self_hosted__lexer
     Step 3: Type Checking...
       Γ¥î Type errors found:
          MochaCompileError: No entry point found. Mark one function with 'didLoad' as its first parameter. Example: function main(didLoad, name: str) -> null { ... };
+
+self_hosted__mpi_err_test
+      Γ£à 1 lib(s) resolved
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaTypeError at line 4, col 22: 'mm' has no member 'NOPE'
 
 self_hosted__parser
       Γ£à 1 lib(s) resolved
@@ -274,6 +286,12 @@ tests__lang__numbers__vast_check
     Step 4: Code Generation...
       Γ¥î MochaCodeGenError at line 2, col 19: Integer literal 32983209832029893933 exceeds vast (int64) range. Maximum is 9223372036854775807.
 
+tests__lang__reversed_sort_fail
+      Γ£à No imports
+    Step 3: Type Checking...
+      Γ¥î Type errors found:
+         MochaTypeError at line 4, col 9: sort() unknown keyword argument 'order' (only 'reverse')
+
 tests__lang__test_correct_line
       Γ£à No imports
     Step 3: Type Checking...
@@ -287,8 +305,8 @@ tests__suites__allEncompassing_v0.6_tests
          MochaTypeError at line 924, col 21: occs() on a 2D array requires a 'row=' or 'col=' argument. Example: arr.occs(val, row=0) or arr.occs(val, col=2)
 
 tests__suites__comprehensive_v0.5_tests
-    corpus_current\tests__suites__comprehensive_v0.5_tests.ll:4155:21: error: use of undefined value '@fclose'
-     4155 |   %t1469 = call i32 @fclose(i8* %t1468)
+    corpus_current\tests__suites__comprehensive_v0.5_tests.ll:4156:21: error: use of undefined value '@fclose'
+     4156 |   %t1469 = call i32 @fclose(i8* %t1468)
           |                     ^
     1 error generated.
 

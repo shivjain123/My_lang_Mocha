@@ -1,28 +1,31 @@
-// mocha-finance — Finance & Economics Library for Mocha
-//
-// Sections:
-//   1. Time Value of Money
-//   2. Annuities & Loans
-//   3. Capital Budgeting
-//   4. Bonds
-//   5. Equity Valuation
-//   6. Risk & Portfolio
-//   7. Options
-//   8. Financial Ratios
-//   9. Macroeconomics
-//  10. Environmental Finance
-//
-// Part of the Mocha Scientific Library Ecosystem
-// License: Mocha License v1.0 (see LICENSE)
-
 // mocha-lib-deps: mocha-math, mocha-stats
+
+"""
+mocha-finance — Finance & Economics Library for Mocha
+
+Sections:
+-->  1. Time Value of Money
+-->  2. Annuities & Loans
+-->  3. Capital Budgeting
+-->  4. Bonds
+-->  5. Equity Valuation
+-->  6. Risk & Portfolio
+-->  7. Options
+-->  8. Financial Ratios
+-->  9. Macroeconomics
+-->  10. Environmental Finance
+
+// Conventions: all rates are decimals (0.05 = 5%). "Per period" rates match the
+// payment period (monthly loan: annual rate / 12). Cash-flow arrays start at t = 0.
+
+Part of the Mocha Scientific Library Ecosystem
+License: Mocha License v1.0 (see LICENSE)
+
+"""
 
 local function c_print_err(msg: str) -> null native mocha_print_stderr;
 local function c_exit(code: int) -> null native mocha_exit;
 local function c_exp(x: float) -> float native mocha_wrap_exp;
-
-// Conventions: all rates are decimals (0.05 = 5%). "Per period" rates match the
-// payment period (monthly loan: annual rate / 12). Cash-flow arrays start at t = 0.
 
 // ================================================================
 // INTERNAL VALIDATION HELPERS

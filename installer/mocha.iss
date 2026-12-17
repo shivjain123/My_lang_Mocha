@@ -26,6 +26,7 @@ Source: "..\mocha_*.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\nvcc_find.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\lib_defaults.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\lib_sigs.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\lib_params.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\native_aliases.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\native_rets.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\runtime_prelude.json"; DestDir: "{app}"; Flags: ignoreversion
@@ -38,7 +39,7 @@ Source: "..\zig_ffi.zig"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\lib\*"; DestDir: "{app}\lib"; Excludes: "*.o,*.obj,*.exe,*.ll,*.mode,*.flags"; Flags: ignoreversion recursesubdirs
 Source: "..\lua-5.5.0_Win64_dllw6_lib\*"; DestDir: "{app}\lua-5.5.0_Win64_dllw6_lib"; Flags: ignoreversion recursesubdirs
 Source: "..\wren\*"; DestDir: "{app}\wren"; Flags: ignoreversion recursesubdirs
-Source: "..\sqlite-amalgamation-3510300\*"; DestDir: "{app}\sqlite-amalgamation-3510300"; Flags: ignoreversion recursesubdirs
+Source: "..\sqlite-amalgamation-3510300\*"; DestDir: "{app}\sqlite-amalgamation-3510300"; Excludes: "*.o"; Flags: ignoreversion recursesubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\COMMERCIAL.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD_PARTY_LICENSES.md"; DestDir: "{app}"; Flags: ignoreversion
@@ -59,6 +60,11 @@ Type: filesandordirs; Name: "{app}\build"
 Type: filesandordirs; Name: "{app}\__pycache__"
 Type: files; Name: "{app}\install_info.json"
 Type: files; Name: "{app}\.mocha_update_check"
+Type: filesandordirs; Name: "{app}\lib"
+Type: files; Name: "{app}\*.o"
+Type: files; Name: "{app}\*.o.flags"
+Type: files; Name: "{app}\*.o.mode"
+Type: files; Name: "{app}\sqlite-amalgamation-3510300\sqlite3.o"
 
 [Code]
 function NeedsAddPath(Param: string): Boolean;
@@ -105,4 +111,20 @@ begin
       MsgBox('Please install LLVM from https://llvm.org/releases/ and then run: mocha libs',
              mbInformation, MB_OK);
   end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  OrigPath, AppDir, Work: string;
+  P: Integer;
+begin
+  if CurUninstallStep <> usPostUninstall then exit;
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', OrigPath) then exit;
+  AppDir := ExpandConstant('{app}');
+  Work := ';' + OrigPath + ';';
+  P := Pos(';' + Uppercase(AppDir) + ';', Uppercase(Work));
+  if P = 0 then exit;
+  Delete(Work, P, Length(AppDir) + 1);
+  Work := Copy(Work, 2, Length(Work) - 2);
+  RegWriteExpandStringValue(HKCU, 'Environment', 'Path', Work);
 end;

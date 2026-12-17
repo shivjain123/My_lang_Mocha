@@ -347,6 +347,8 @@ class GradientBoosting field mode: str;
 // ctor GradientBoosting (n_trees: int, max_depth: int, lr: float, subsample: float)
 class GradientBoosting function use_classification() -> null;
 class GradientBoosting function fit(x: float[][], y: int[]) -> null;
+class GradientBoosting function fit_early(x: float[][], y: int[], x_val: float[][], y_val: int[], patience: int) -> int;
+// default GradientBoosting.fit_early patience = 10 i32
 class GradientBoosting function predict(x: float[][]) -> float[];
 class GradientBoosting function mse(x: float[][], y: float[]) -> float;
 class GradientBoosting function rmse(x: float[][], y: float[]) -> float;

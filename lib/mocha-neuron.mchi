@@ -123,6 +123,9 @@ class Network field layers: Dense[];
 // ctor Network ()
 class Network function add(layer: Dense) -> null;
 class Network function fit_step(input: Tensor, labels: Tensor, lr: float, loss: str) -> float;
+class Network function fit(input: Tensor, labels: Tensor, epochs: int, lr: float, loss: str, keep_best: bool, patience: int) -> float;
+// default Network.fit keep_best = 0 i8
+// default Network.fit patience = 0 i32
 class Network function predict(input: Tensor) -> Tensor;
 class Network function dispose() -> null;
 class Network function save(path: str) -> null;

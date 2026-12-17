@@ -1,6 +1,7 @@
 // mocha-native: f_arr.o
 
-function ptr_of(a: float[]) -> vast native mocha_ffi_ptr_of;
+from "mocha-ptr" import *;
+
 function f_dot(x: vast, y: vast, n: int) -> float native f_dot;
 function f_scale(p: vast, n: int, k: float) -> null native f_scale;
 
@@ -13,7 +14,7 @@ function main(didLoad) -> null {
     b[0] = 4.0;
     b[1] = 5.0;
     b[2] = 6.0;
-    print(f_dot(ptr_of(a), ptr_of(b), 3), newLine=true);
-    f_scale(ptr_of(a), 3, 10.0);
+    print(f_dot(ptr_of_float(a), ptr_of_float(b), 3), newLine=true);
+    f_scale(ptr_of_float(a), 3, 10.0);
     print(a[2], newLine=true);
 };

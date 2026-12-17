@@ -4487,6 +4487,101 @@ class GradientBoosting {
         this.fitted = 1;
     };
 
+    function fit_early(x: float[][], y: int[], x_val: float[][], y_val: int[], patience: int = 10) -> int {
+        var n: int = x.rows;
+        var n_features: int = x.cols;
+        var nv: int = x_val.rows;
+        var k: int = int(float(n) * this.subsample);
+        if (k < 1) { k = 1; };
+
+        var pos: float = 0.0;
+        var pi2: int = 0;
+        while (pi2 < n) {
+            if (y[pi2] == 1) { pos = pos + 1.0; };
+            pi2++;
+        };
+        var p: float = pos / float(n);
+        if (p <= 0.0) { p = 0.0001; };
+        if (p >= 1.0) { p = 0.9999; };
+        var ratio: float = p / (1.0 - p);
+        this.base_pred = ratio.log().real;
+
+        var preds: float[] = alloc float[n];
+        var pi: int = 0;
+        while (pi < n) { preds[pi] = this.base_pred; pi++; };
+        var val_preds: float[] = alloc float[nv];
+        var vp: int = 0;
+        while (vp < nv) { val_preds[vp] = this.base_pred; vp++; };
+
+        var best_loss: float = 0.0;
+        var best_count: int = 0;
+        var stale: int = 0;
+
+        var ti: int = 0;
+        while (ti < this.n_trees) {
+            var residuals: float[] = alloc float[n];
+            var ri: int = 0;
+            while (ri < n) {
+                residuals[ri] = float(y[ri]) - gb_sigmoid(preds[ri]);
+                ri++;
+            };
+
+            var idx: int[] = subsample_indices(n, k);
+            var sub_x: float[][] = alloc float[k][n_features];
+            var sub_r: float[] = alloc float[k];
+            var si: int = 0;
+            while (si < k) {
+                var orig: int = idx[si];
+                var fj: int = 0;
+                while (fj < n_features) {
+                    sub_x[si][fj] = x[orig][fj];
+                    fj++;
+                };
+                sub_r[si] = residuals[orig];
+                si++;
+            };
+
+            var root: SurrogateNode = gb_build_tree(sub_x, sub_r, k, this.max_depth, 0);
+            this.roots[ti] = root;
+
+            var ui: int = 0;
+            while (ui < n) {
+                preds[ui] = preds[ui] + this.lr * gb_predict_one(x[ui], root);
+                ui++;
+            };
+
+            // validation log loss after this tree
+            var vl: float = 0.0;
+            var vi: int = 0;
+            while (vi < nv) {
+                val_preds[vi] = val_preds[vi] + this.lr * gb_predict_one(x_val[vi], root);
+                var pv: float = gb_sigmoid(val_preds[vi]);
+                if (pv < 0.000001) { pv = 0.000001; };
+                if (pv > 0.999999) { pv = 0.999999; };
+                if (y_val[vi] == 1) { vl = vl - pv.log().real; };
+                if (y_val[vi] == 0) { vl = vl - (1.0 - pv).log().real; };
+                vi++;
+            };
+            vl = vl / float(nv);
+
+            if (ti == 0 || vl < best_loss) {
+                best_loss = vl;
+                best_count = ti + 1;
+                stale = 0;
+            };
+            if (ti > 0 && vl >= best_loss && best_count != ti + 1) {
+                stale = stale + 1;
+                if (patience > 0 && stale >= patience) {
+                    break;
+                };
+            };
+            ti++;
+        };
+        this.n_trees = best_count;
+        this.fitted = 1;
+        return best_count;
+    };
+
     function predict(x: float[][]) -> float[] {
         var n: int = x.rows;
         var result: float[] = alloc float[n];

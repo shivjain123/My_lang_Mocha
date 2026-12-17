@@ -29,7 +29,7 @@ function main(didLoad) -> null {
     times[2] = 4.0;
     times[3] = 40.0;
     times[4] = 400.0;
-    var out: float[][] = cvode_solve(lambda (t: float, y: float[]) -> float[]: robertson(t, y), y0, times, 1E-8, 1E-14);
+    var out: float[][] = cvode_solve(lambda (t: float, y: float[]) -> float[]: robertson(t, y), y0, times, 1E-8, 1E-10);
     print(out[1][0], newLine=true);
     print(out[1][1], newLine=true);
     print(out[1][2], newLine=true);

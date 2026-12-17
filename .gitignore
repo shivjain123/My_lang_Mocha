@@ -113,3 +113,5 @@ self_hosted/*_test[1-9].mch
 !README.md
 !readme.md
 self_hosted/*.libs
+!test_km.mch
+installer/pyembed/

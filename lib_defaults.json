@@ -1,4 +1,34 @@
 {
+ "Network_fit": [
+  [
+   "input",
+   null
+  ],
+  [
+   "labels",
+   null
+  ],
+  [
+   "epochs",
+   null
+  ],
+  [
+   "lr",
+   null
+  ],
+  [
+   "loss",
+   null
+  ],
+  [
+   "keep_best",
+   "false"
+  ],
+  [
+   "patience",
+   "0"
+  ]
+ ],
  "Rbm_train_step": [
   [
    "v0",
